@@ -13,7 +13,7 @@ Servidor MCP empresarial para crear, validar e inspeccionar documentos PDF a par
 - **Temas predefinidos y combinación tipográfica:** `corporate_blue`, `modern_minimal`, `executive_dark`, `financial_classic` y `technical_docs`, con soporte opcional para `theme.headingFontFamily` y paletas de gráficos/callouts/diagramas derivadas dinámicamente del tema.
 - **Composición PDF:** listado y unión de documentos con `pdf-lib`.
 - **Activos:** conversión PNG/JPEG/WebP/SVG a PNG, timeout, límite de bytes, bloqueo de IP privadas y placeholder cuando una imagen falla.
-- **Transporte:** stdio para clientes locales y Streamable HTTP para despliegues remotos. Streamable HTTP es el transporte remoto recomendado en la línea actual del SDK; no se habilita el antiguo SSE de compatibilidad.
+- **Transporte:** stdio para clientes locales y Streamable HTTP para despliegues remotos. Por stdio, `serveStdio` negocia la revisión **2026-07-28** (`server/discover`) y mantiene el handshake `initialize` para clientes anteriores. Streamable HTTP conserva por ahora el comportamiento de sesión de la era `legacy`; no se habilita el antiguo SSE de compatibilidad.
 - **Contenedores:** Docker y Podman mediante Dockerfile/Compose.
 
 ## Requisitos
