@@ -8,7 +8,7 @@ El modelo debe producir un documento correcto a partir de datos y requisitos, no
 
 ## Flujo obligatorio
 
-1. **Inspeccionar el entorno una vez por sesión (`get_pdf_server_info`):** devuelve el `workspace.primaryRoot` detectado (por MCP `roots` o `cwd`), la carpeta de salida por defecto (`output.directory`), las raíces permitidas (`output.allowedRoots`), las fuentes instaladas (`Inter`, `JetBrainsMono`, etc.) y si `qpdf` está disponible para cifrado.
+1. **Inspeccionar el entorno una vez por sesión (`get_pdf_server_info`):** devuelve el `workspace.primaryRoot` detectado (por MCP `roots` o `cwd`), la carpeta de salida por defecto (`output.directory`), las raíces permitidas (`output.allowedRoots`), y las fuentes instaladas (`Inter`, `JetBrainsMono`, etc.).
 2. **Descubrir componentes por categoría (`list_pdf_components`):** llamar con la categoría relevante (`layout`, `typography`, `data`, `technical`, `media` o `all`).
 3. **Planificar antes de serializar:** identificar secciones, tablas, métricas, visualizaciones, anexos y saltos de página. No repetir estilos disponibles en el tema.
 4. **Construir el AST:** emitir solo propiedades documentadas. Usar componentes compuestos (`DataTable`, `MetricCard`, `InvoiceSummary`, `Chart`, `Flowchart`, `CodeBlock`) en vez de simularlos con muchos `View` y `Text`.
@@ -20,7 +20,7 @@ El modelo debe producir un documento correcto a partir de datos y requisitos, no
    - Una ruta absoluta dentro del workspace o de `PDF_MCP_ALLOWED_DIRS`.
    La respuesta incluye `path` (absoluto), `relativePath` (relativo al proyecto), `pages`, `outline` de secciones y `warnings`.
 7. **Verificar y autocorregir maquetación (`inspect_pdf`):** llamar a `inspect_pdf` sobre el archivo generado para comprobar orientación por página, densidad de caracteres y alertas como `SPARSE_TRAILING_PAGE` (última página casi vacía con líneas huérfanas). Si aparece `SPARSE_TRAILING_PAGE` o `EMPTY_PAGE`, compactar tablas (`compact: true`), consolidar prosa en `Markdown` o eliminar `PageBreak` sobrantes y regenerar.
-8. **Localizar, componer y proteger (`list_pdfs`, `merge_pdfs`, `apply_pdf_security`):** usar `list_pdfs` para descubrir PDFs existentes en el proyecto sin adivinar rutas, y luego `merge_pdfs` o `apply_pdf_security` cuando sea necesario. Nunca incluir contraseñas en el contenido del documento.
+8. **Localizar y componer (`list_pdfs`, `merge_pdfs`):** usar `list_pdfs` para descubrir PDFs existentes en el proyecto sin adivinar rutas, y luego `merge_pdfs` cuando sea necesario.
 
 ## Reglas de eficiencia de tokens
 
@@ -140,6 +140,5 @@ Cuando `generate_pdf` devuelva advertencias, tratarlas como hallazgos: una image
 
 - Las imágenes remotas requieren `PDF_MCP_ALLOW_REMOTE_IMAGES=true` y solo HTTPS; las IP privadas/reservadas deben seguir bloqueadas.
 - Los archivos pueden guardarse en cualquier carpeta del proyecto activo (detectado por MCP `roots` o `cwd`) y en las carpetas adicionales declaradas en `PDF_MCP_ALLOWED_DIRS` (o en cualquier ruta si se habilita `PDF_MCP_ALLOW_ANY_PATH=true`); las imágenes locales se leen desde `PDF_MCP_ASSET_DIR`.
-- `apply_pdf_security` requiere `qpdf` para cifrado y restricciones (auto-detectado en Windows, macOS y Linux). Las restricciones de impresión/copia no sustituyen controles criptográficos de distribución.
 - `SignatureBlock` no crea firmas criptográficas PAdES.
 - El servidor no consulta bases de datos ni llama a un LLM: el agente debe obtener/verificar los datos con sus fuentes antes de crear el AST.

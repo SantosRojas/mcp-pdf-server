@@ -1,13 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import os from 'node:os';
-import path from 'node:path';
-import { promises as fs } from 'node:fs';
-import { PDFDocument } from 'pdf-lib';
 import { isBlockedIpAddress } from '../src/engine/imageProcessor.js';
-import { serializeQpdfArgFile } from '../src/utils/qpdf.js';
-import { applyPdfSecurity } from '../src/tools/securityPdf.js';
-import { buildWorkspace } from '../src/runtime/workspace.js';
 import { SessionRegistry } from '../src/transports/http.js';
 
 test('isBlockedIpAddress blocks compressed Teredo, site-local fed0..feff, discard, cloud metadata, and uncompressed IPv6 loopback while allowing public IPs', () => {
@@ -42,54 +35,6 @@ test('isBlockedIpAddress blocks compressed Teredo, site-local fed0..feff, discar
   ];
   for (const ip of allowed) {
     assert.equal(isBlockedIpAddress(ip), false, `Expected ${ip} to be allowed`);
-  }
-});
-
-test('serializeQpdfArgFile formats stdin argument lines and rejects newline/null injection', () => {
-  const payload = serializeQpdfArgFile(['--encrypt', '', 'ownerSecret!', '256', '--', '/tmp/in.pdf', '/tmp/out.pdf']);
-  assert.equal(payload, '--encrypt\n\nownerSecret!\n256\n--\n/tmp/in.pdf\n/tmp/out.pdf\n');
-  assert.throws(
-    () => serializeQpdfArgFile(['--encrypt', 'bad\n--replace-input', 'owner']),
-    (err: unknown) => (err as { code?: string }).code === 'QPDF_INVALID_ARGUMENT'
-  );
-  assert.throws(
-    () => serializeQpdfArgFile(['--encrypt', 'bad\0null', 'owner']),
-    (err: unknown) => (err as { code?: string }).code === 'QPDF_INVALID_ARGUMENT'
-  );
-});
-
-test('applyPdfSecurity encrypts PDF via qpdf @- stdin without exposing passwords on CLI and preserves unencrypted metadata flow', async () => {
-  const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'mcp-pdf-sec-'));
-  try {
-    const pdf = await PDFDocument.create();
-    pdf.addPage([200, 200]);
-    const inputPath = path.join(tmpDir, 'source.pdf');
-    await fs.writeFile(inputPath, await pdf.save());
-    const workspace = buildWorkspace([tmpDir], { outputDirSetting: tmpDir, extraAllowedDirs: [], allowAnyPath: false });
-
-    const metaOnly = await applyPdfSecurity({
-      filePath: inputPath,
-      outputFilename: 'meta-only.pdf',
-      overwrite: true,
-      metadata: { title: 'Clean Metadata' },
-      permissions: { printing: true, copying: true }
-    }, workspace);
-    assert.equal(metaOnly.encrypted, false);
-
-    const secured = await applyPdfSecurity({
-      filePath: inputPath,
-      outputFilename: 'encrypted.pdf',
-      overwrite: true,
-      userPassword: '',
-      ownerPassword: '--Owner#Pass!2026',
-      permissions: { printing: false, copying: false }
-    }, workspace);
-    assert.equal(secured.encrypted, true);
-    const outBytes = await fs.readFile(String(secured.path));
-    assert.equal(outBytes.subarray(0, 5).toString('ascii'), '%PDF-');
-    await assert.rejects(() => PDFDocument.load(outBytes, { ignoreEncryption: false }));
-  } finally {
-    await fs.rm(tmpDir, { recursive: true, force: true });
   }
 });
 

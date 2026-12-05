@@ -243,17 +243,6 @@ export const mergePdfsInputSchema = z.object({
   overwrite: z.boolean().default(false)
 }).strict();
 
-const securityPdfInputObjectSchema = z.object({
-  filePath: z.string().min(1).max(1_000),
-  userPassword: z.string().min(8, 'userPassword debe tener al menos 8 caracteres').max(256).optional(),
-  ownerPassword: z.string().min(8, 'ownerPassword debe tener al menos 8 caracteres').max(256).optional(),
-  permissions: z.object({ printing: z.boolean().default(true), copying: z.boolean().default(true) }).strict().default({ printing: true, copying: true }),
-  metadata: z.object({ title: z.string().max(300).optional(), author: z.string().max(200).optional(), subject: z.string().max(500).optional(), keywords: z.array(z.string().max(80)).max(30).optional() }).strict().optional(),
-  outputFilename: z.string().max(120).regex(/^[\p{L}\p{N}][\p{L}\p{N} _.-]*$/u).optional(),
-  outputDir: z.string().max(1_000).optional(),
-  overwrite: z.boolean().default(false)
-}).strict();
-
 export const listPdfsInputSchema = z.object({
   directory: z.string().min(1).max(1_000).optional().describe('Carpeta opcional dentro de los roots permitidos.'),
   recursive: z.boolean().default(false).describe('Busca también en subdirectorios.'),
@@ -268,14 +257,7 @@ export const inspectPdfInputSchema = z.object({
 
 export const serverInfoInputSchema = z.object({}).strict();
 
-export const securityPdfToolInputSchema = securityPdfInputObjectSchema;
-export const securityPdfInputSchema = securityPdfInputObjectSchema.superRefine((value, ctx) => {
-  const wantsEncryption = Boolean(value.userPassword || value.ownerPassword || !value.permissions.printing || !value.permissions.copying);
-  if (wantsEncryption && !value.ownerPassword) ctx.addIssue({ code: 'custom', path: ['ownerPassword'], message: 'ownerPassword es obligatorio cuando se aplica cifrado o restricciones de permisos' });
-});
-
 export type GeneratePdfInput = z.infer<typeof generatePdfInputSchema>;
 export type MergePdfsInput = z.infer<typeof mergePdfsInputSchema>;
-export type SecurityPdfInput = z.infer<typeof securityPdfInputSchema>;
 export type InspectPdfInput = z.infer<typeof inspectPdfInputSchema>;
 export type ComponentNode = z.infer<typeof componentNodeSchema>;

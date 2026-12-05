@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { generatePdfInputSchema, securityPdfInputSchema, securityPdfToolInputSchema, validatePdfAstInputSchema } from '../src/schemas/ast.js';
+import { generatePdfInputSchema, validatePdfAstInputSchema } from '../src/schemas/ast.js';
 import { getComponentSchema, validatePdfAst } from '../src/engine/validate.js';
 import { computeFlowchartLayout, cyclicFlowchartEdges, wrapFlowchartText } from '../src/engine/flowchartLayout.js';
 import { splitInlineMarkup } from '../src/engine/inlineMarkup.js';
@@ -92,27 +92,10 @@ test('rejects negative values in pie charts', () => {
 });
 
 
-test('requires an owner password when PDF permissions are restricted', () => {
-  const invalid = securityPdfInputSchema.safeParse({ filePath: 'report.pdf', permissions: { printing: false, copying: true } });
-  assert.equal(invalid.success, false);
-  const shortPassword = securityPdfInputSchema.safeParse({ filePath: 'report.pdf', ownerPassword: '1234567', permissions: { printing: false, copying: true } });
-  assert.equal(shortPassword.success, false);
-  const valid = securityPdfInputSchema.safeParse({ filePath: 'report.pdf', ownerPassword: 'strong-owner-password', permissions: { printing: false, copying: true } });
-  assert.equal(valid.success, true);
-});
-
-
 test('rejects unknown top-level document properties', () => {
   const result = validatePdfAst({ ...minimal, unexpected: 'must-not-be-silently-ignored' });
   assert.equal(result.valid, false);
   assert.match(result.errors[0]?.message ?? '', /Unrecognized key/);
-});
-
-
-test('security MCP schema is a strict object while semantic rules remain in validator', () => {
-  assert.equal(typeof securityPdfToolInputSchema.safeParse, 'function');
-  const shapeCheck = securityPdfToolInputSchema.safeParse({ filePath: 'file.pdf', unexpected: true });
-  assert.equal(shapeCheck.success, false);
 });
 
 

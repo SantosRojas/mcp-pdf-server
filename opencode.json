@@ -4,7 +4,9 @@
     "servers": {
       "pdf": {
         "type": "local",
-        "command": ["cmd", "/c", "mcp-pdf-server"]
+        "command": ["node", "dist/index.js", "--stdio"],
+        "cwd": ".",
+        "protocol": "legacy"
       }
     }
   }

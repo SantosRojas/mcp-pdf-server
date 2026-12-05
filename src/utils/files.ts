@@ -237,7 +237,7 @@ async function walkPdfs(
 
 /**
  * Lists PDFs that already exist inside the workspace or the allowed folders.
- * Agents use it to find documents for `merge_pdfs` / `apply_pdf_security` without
+ * Agents use it to find documents for `merge_pdfs` without
  * guessing paths.
  */
 export async function listPdfFiles(workspace: WorkspaceInfo, options: ListPdfsOptions): Promise<ListPdfsResult> {

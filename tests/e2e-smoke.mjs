@@ -2,7 +2,6 @@
 // tool with real payloads and verifies the generated artifacts with pdf-lib and pdfjs-dist.
 // Run after `npm run build`: node tests/e2e-smoke.mjs
 import { promises as fs } from 'node:fs';
-import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import 'dotenv/config';
@@ -13,22 +12,8 @@ import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const outputDir = path.join(root, 'output');
-let qpdfPath = process.env.QPDF_PATH || 'qpdf';
 const failures = [];
 let checks = 0;
-
-function qpdfAvailable() {
-  try {
-    execFileSync(qpdfPath, ['--version'], { stdio: 'ignore' });
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-function qpdf(args) {
-  return execFileSync(qpdfPath, args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
-}
 
 // Extracts the text drawn on each page using pdfjs-dist (supports both embedded TrueType
 // CID fonts like Inter/JetBrains Mono and Base14 PDF fonts across Windows/macOS/Linux).
@@ -100,13 +85,10 @@ try {
 
   const tools = await client.listTools();
   const names = tools.tools.map((tool) => tool.name).sort();
-  check('expone las 8 herramientas esperadas', names.length === 8 && names.includes('generate_pdf') && names.includes('inspect_pdf') && names.includes('get_pdf_server_info') && names.includes('list_pdfs'), names);
+  check('expone las 7 herramientas esperadas', names.length === 7 && names.includes('generate_pdf') && names.includes('inspect_pdf') && names.includes('get_pdf_server_info') && names.includes('list_pdfs'), names);
 
   const info = await call(client, 'get_pdf_server_info', {});
   check('get_pdf_server_info describe workspace, fuentes y capacidades', !info.isError && info.body.success === true && Array.isArray(info.body.output?.allowedRoots), info.body);
-  if (info.body?.capabilities?.qpdf?.available && info.body?.capabilities?.qpdf?.command) {
-    qpdfPath = info.body.capabilities.qpdf.command;
-  }
 
   const catalog = await call(client, 'list_pdf_components', { category: 'all' });
   check('list_pdf_components responde el catálogo', !catalog.isError && catalog.body.componentCount >= 19, catalog.body.componentCount);
@@ -151,16 +133,6 @@ try {
   const mergedPdf = await inspectPdf(merged.body.path);
   check('el PDF combinado suma las páginas', mergedPdf.pages === generated.body.pages + annex.body.pages, mergedPdf);
 
-  const secured = await call(client, 'apply_pdf_security', {
-    filePath: merged.body.filename,
-    metadata: { title: 'Documento combinado (metadatos actualizados)', author: 'E2E' },
-    outputFilename: 'e2e-merged-metadata',
-    overwrite: true
-  });
-  check('apply_pdf_security actualiza metadatos sin qpdf', !secured.isError && secured.body.success === true && secured.body.encrypted === false, secured.body);
-  const securedPdf = await inspectPdf(secured.body.path);
-  check('los metadatos actualizados persisten', securedPdf.title === 'Documento combinado (metadatos actualizados)', securedPdf.title);
-
   const pages = await pdfPageTexts(generated.body.path);
   const page1 = pages.find((item) => item.page === 1)?.text ?? '';
   const page2 = pages.find((item) => item.page === 2)?.text ?? '';
@@ -168,42 +140,6 @@ try {
   check('la sección 3 arranca en la página 2 con cabecera y filas', page2.includes('Desempeño por canal') && page2.includes('Participación') && page2.includes('Tiendas'), page2.slice(0, 320));
   const annexText = (await pdfPageTexts(annex.body.path)).map((item) => item.text).join(' ');
   check('el Flowchart dibuja las etiquetas de sus nodos', annexText.includes('Solicitud recibida') && annexText.includes('Documento emitido'), annexText.slice(-240));
-
-  const restricted = await call(client, 'apply_pdf_security', {
-    filePath: merged.body.filename,
-    permissions: { printing: false, copying: true },
-    outputFilename: 'e2e-merged-restricted-sin-owner',
-    overwrite: true
-  });
-  check('rechaza restricciones de permisos sin ownerPassword', restricted.isError && JSON.stringify(restricted.body).includes('ownerPassword'), restricted.body);
-
-  if (!qpdfAvailable()) {
-    console.log('  skip qpdf no disponible: se omite la prueba de cifrado AES-256');
-  } else {
-    const encrypted = await call(client, 'apply_pdf_security', {
-      filePath: merged.body.filename,
-      userPassword: 'lector-2026',
-      ownerPassword: 'propietario-2026',
-      permissions: { printing: false, copying: false },
-      outputFilename: 'e2e-merged-cifrado',
-      overwrite: true
-    });
-    check('apply_pdf_security cifra con AES-256', !encrypted.isError && encrypted.body.success === true && encrypted.body.encrypted === true && encrypted.body.algorithm === 'AES-256', encrypted.body);
-
-    const encryptionInfo = qpdf(['--show-encryption', '--password=propietario-2026', encrypted.body.path]);
-    check('qpdf confirma cifrado R=6 (AES-256)', /R = 6/.test(encryptionInfo), encryptionInfo);
-    check('qpdf confirma extracción bloqueada', /extract for any purpose:\s*not allowed/i.test(encryptionInfo), encryptionInfo);
-    check('qpdf confirma impresión bloqueada', /print:\s*not allowed|print low resolution:\s*not allowed/i.test(encryptionInfo), encryptionInfo);
-
-    let passwordRequired = false;
-    try {
-      qpdf(['--requires-password', encrypted.body.path]);
-      passwordRequired = true;
-    } catch {
-      passwordRequired = false;
-    }
-    check('el PDF cifrado exige contraseña para abrirse', passwordRequired);
-  }
 
   const traversal = await call(client, 'generate_pdf', { ...example, filename: 'e2e-escape', outputDir: '..', overwrite: true });
   check('el sandbox rechaza outputDir fuera del workspace permitido', traversal.isError && JSON.stringify(traversal.body).includes('PATH_OUTSIDE_SANDBOX'), traversal.body);

@@ -36,7 +36,7 @@ test('accepts and renders Badge, Timeline, Quote, nested/check BulletList, DataT
         type: 'Timeline',
         title: 'Q4 Rollout Roadmap',
         items: [
-          { date: '2026-10-01', title: 'Security Audit', description: 'Completed SSRF & qpdf hardening', status: 'done' },
+          { date: '2026-10-01', title: 'Security Audit', description: 'Completed SSRF hardening', status: 'done' },
           { date: '2026-11-15', title: 'Canary Release', description: '10% enterprise traffic', status: 'active' },
           { date: '2026-12-01', title: 'GA Launch', status: 'pending' }
         ]

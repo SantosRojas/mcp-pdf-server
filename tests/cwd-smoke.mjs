@@ -44,7 +44,6 @@ function cleanEnv(overrides = {}) {
   for (const key of Object.keys(env)) {
     if (key.startsWith('PDF_MCP_') && !(key in overrides)) delete env[key];
   }
-  delete env.QPDF_PATH;
   delete env.DOTENV_CONFIG_PATH;
   for (const [key, value] of Object.entries(overrides)) env[key] = value;
   return env;
@@ -99,7 +98,7 @@ try {
   // A decoy .env in the workspace must be ignored: the server only reads its own .env.
   await fs.writeFile(
     path.join(workspaceA, '.env'),
-    'PDF_MCP_OUTPUT_DIR=decoy-output\nQPDF_PATH=no-existe-qpdf\n',
+    'PDF_MCP_OUTPUT_DIR=decoy-output\n',
     'utf8'
   );
 
@@ -122,20 +121,7 @@ try {
       name: 'list_pdfs',
       arguments: { recursive: true, limit: 50 }
     }));
-    let secured = null;
-    if (info.capabilities?.qpdf?.available) {
-      secured = payload(await client.callTool({
-        name: 'apply_pdf_security',
-        arguments: {
-          filePath: generated.filename,
-          ownerPassword: 'propietario-2026',
-          permissions: { printing: false, copying: false },
-          outputFilename: 'desde-workspace-a-cifrado',
-          overwrite: true
-        }
-      }));
-    }
-    return { info, generated, inSubdir, inRoot, inExternal, listed, secured };
+    return { info, generated, inSubdir, inRoot, inExternal, listed };
   });
 
   const expectedA = path.join(workspaceA, 'output', 'desde-workspace-a.pdf');
@@ -157,10 +143,6 @@ try {
   check('el .env del workspace se ignora (no crea decoy-output)',
     !(await fs.access(path.join(workspaceA, 'decoy-output')).then(() => true, () => false)),
     path.join(workspaceA, 'decoy-output'));
-  if (first.info.capabilities?.qpdf?.available) {
-    check('qpdf funciona desde un workspace externo',
-      first.secured?.encrypted === true && first.secured?.algorithm === 'AES-256', first.secured);
-  }
 
   const second = await withServer(workspaceB, cleanEnv({
     PDF_MCP_OUTPUT_DIR: path.join(workspaceB, 'salida-custom')

@@ -72,12 +72,6 @@ Para cubrir cualquier escenario profesional, el servidor debe exponer **5 herram
 
 * **Output:** Ruta del PDF unificado.
 
-### 3.5. `apply_pdf_security`
-
-* **Propósito:** Añade protección con contraseña, restricciones de impresión/copia y metadatos oficiales (Autor, Título, Palabras clave) a un PDF existente.
-
-* **Input:** `{ filePath: string, userPassword?: string, ownerPassword?: string, permissions: { printing: boolean, copying: boolean } }`
-
 ## 4. Catálogo Completo de Componentes (React-like)
 
 El motor debe soportar los siguientes componentes organizados por categoría:
@@ -233,12 +227,11 @@ mcp-pdf-server/
 │   └── fonts/               # Archivos .ttf (Inter, Roboto, JetBrainsMono-Regular.ttf)
 ├── src/
 │   ├── index.ts             # Punto de entrada del servidor MCP (Stdio/SSE)
-│   ├── tools/               # Definición y handlers de las 5 herramientas MCP
+│   ├── tools/               # Definición y handlers de las herramientas MCP
 │   │   ├── generatePdf.ts
 │   │   ├── validateAst.ts
 │   │   ├── listComponents.ts
-│   │   ├── mergePdfs.ts
-│   │   └── securityPdf.ts
+│   │   └── mergePdfs.ts
 │   ├── schemas/             # Esquemas Zod estrictos para validación del AST
 │   │   └── astSchema.ts
 │   ├── engine/              # Motor de compilación AST -> React Elements

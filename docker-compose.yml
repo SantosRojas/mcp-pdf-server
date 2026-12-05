@@ -17,7 +17,6 @@ services:
       PDF_MCP_ASSET_DIR: /data/assets
       PDF_MCP_FONT_DIR: /data/fonts
       PDF_MCP_ALLOW_REMOTE_IMAGES: ${PDF_MCP_ALLOW_REMOTE_IMAGES:-false}
-      QPDF_PATH: qpdf
     ports:
       - "127.0.0.1:3333:3333"
     volumes:

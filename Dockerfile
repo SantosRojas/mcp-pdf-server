@@ -15,7 +15,7 @@ ENV NODE_ENV=production \
     PDF_MCP_OUTPUT_DIR=/data/output \
     PDF_MCP_ASSET_DIR=/data/assets \
     PDF_MCP_FONT_DIR=/data/fonts
-RUN apt-get update && apt-get install -y --no-install-recommends qpdf ca-certificates \
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates \
     && rm -rf /var/lib/apt/lists/* \
     && mkdir -p /app /data/output /data/assets /data/fonts \
     && chown -R node:node /app /data

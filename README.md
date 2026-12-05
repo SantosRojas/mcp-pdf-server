@@ -1,18 +1,17 @@
 # MCP PDF Server
 
-Servidor MCP empresarial para crear, validar, combinar y proteger documentos PDF a partir de un AST JSON declarativo. Está orientado a agentes de IA que generan informes ejecutivos, reportes técnicos, documentos financieros y propuestas sin emitir HTML/CSS ni ejecutar código arbitrario.
+Servidor MCP empresarial para crear, validar e inspeccionar documentos PDF a partir de un AST JSON declarativo. Está orientado a agentes de IA que generan informes ejecutivos, reportes técnicos, documentos financieros y propuestas sin emitir HTML/CSS ni ejecutar código arbitrario.
 
 ## Qué incluye
 
-- **8 herramientas MCP con anotaciones (`readOnlyHint`), Resources y Prompts para agentes de IA:** `get_pdf_server_info`, `list_pdf_components`, `validate_pdf_ast`, `generate_pdf`, `inspect_pdf`, `list_pdfs`, `merge_pdfs` y `apply_pdf_security`, además de recursos `pdf://guide/workflow`, `pdf://examples/*` y prompts `executive-report`, `technical-spec`, `commercial-proposal` e `invoice`.
-- **Multiplataforma (Windows, macOS y Linux):** normalización de separadores (`/` y `\`), expansión de `~`, resolución canónica de symlinks (`/tmp` → `/private/tmp` en macOS, rutas 8.3 en Windows), escritura atómica con fallback para sistemas de archivos sin hard links, flags CLI multiplataforma (`--transport=http`, `--output-dir`, `--allow-dir`, `--allow-any-path`) y autodetección de `qpdf` en Windows (Program Files/Scoop/Chocolatey), macOS (Homebrew/MacPorts) y Linux (`/usr/bin`, `/usr/local/bin`, `/snap/bin`).
+- **7 herramientas MCP con anotaciones (`readOnlyHint`), Resources y Prompts para agentes de IA:** `get_pdf_server_info`, `list_pdf_components`, `validate_pdf_ast`, `generate_pdf`, `inspect_pdf`, `list_pdfs` y `merge_pdfs`, además de recursos `pdf://guide/workflow`, `pdf://examples/*` y prompts `executive-report`, `technical-spec`, `commercial-proposal` e `invoice`.
+- **Multiplataforma (Windows, macOS y Linux):** normalización de separadores (`/` y `\`), expansión de `~`, resolución canónica de symlinks (`/tmp` → `/private/tmp` en macOS, rutas 8.3 en Windows), escritura atómica con fallback para sistemas de archivos sin hard links, flags CLI multiplataforma (`--transport=http`, `--output-dir`, `--allow-dir`, `--allow-any-path`).
 - **Localización flexible en el proyecto activo:** soporta la capacidad **`roots` del protocolo MCP** (`roots/list` y `notifications/roots/list_changed`) además de `process.cwd()`, permitiendo guardar PDFs en cualquier carpeta del proyecto donde se esté usando el MCP (`outputDir: "."`, `"reports/2026"`, rutas absolutas dentro del proyecto o directorios adicionales en `PDF_MCP_ALLOWED_DIRS`).
 - **Motor basado en React PDF:** `@react-pdf/renderer` con salida vectorial, paginación, sistema de tokens de diseño (`src/engine/design.ts`) y tipografía editorial con **Inter** (400/600/700 + cursivas) y **JetBrains Mono** (con ligaduras desactivadas para copia literal de código) activadas por defecto.
 - **AST estricto:** Zod 4 (strict objects), límites de tamaño, tipos y validaciones de contenido; esquema JSON Schema generado desde el propio contrato; no existe `eval`, scripting, HTML o CSS arbitrario.
 - **27 componentes de dominio y compilador Markdown determinista:** `CoverPage`, `TableOfContents` (con marcadores outline PDF), `Section` multi-orientación (`portrait`/`landscape`), `Markdown`, `Grid` con `weights`, `DocumentHeader`, `SectionTitle` jerárquico (`1.1.1`), `Text` con enlaces e inline markup, `Callout`, `Quote`, `Badge`, `Timeline`, `BulletList` anidado/checklists vectoriales, `DataTable` con badges/booleanos y `footerRow`, `MetricCard` con `sparkline`, `Chart` (`bar`, `horizontalBar`, `line`, `pie`, `doughnut`), `Flowchart`, `CodeBlock` en 24 lenguajes, `Image` (preservación JPEG + caché SHA-256), `QRCode`, `SignatureBlock` e `InvoiceSummary`.
 - **Temas predefinidos y combinación tipográfica:** `corporate_blue`, `modern_minimal`, `executive_dark`, `financial_classic` y `technical_docs`, con soporte opcional para `theme.headingFontFamily` y paletas de gráficos/callouts/diagramas derivadas dinámicamente del tema.
-- **Composición PDF:** listado, unión de documentos y edición de metadatos con `pdf-lib`.
-- **Cifrado/permisos:** qpdf AES-256 para contraseña de usuario/propietario y permisos de impresión/extracción.
+- **Composición PDF:** listado y unión de documentos con `pdf-lib`.
 - **Activos:** conversión PNG/JPEG/WebP/SVG a PNG, timeout, límite de bytes, bloqueo de IP privadas y placeholder cuando una imagen falla.
 - **Transporte:** stdio para clientes locales y Streamable HTTP para despliegues remotos. Streamable HTTP es el transporte remoto recomendado en la línea actual del SDK; no se habilita el antiguo SSE de compatibilidad.
 - **Contenedores:** Docker y Podman mediante Dockerfile/Compose.
@@ -21,7 +20,6 @@ Servidor MCP empresarial para crear, validar, combinar y proteger documentos PDF
 
 - Node.js **20.9+** (se recomienda Node 22 LTS).
 - npm 10+.
-- qpdf (solo para cifrar/restringir PDFs; opcional en modo de solo generación y merge).
 
 ### Instalación local
 
@@ -36,19 +34,6 @@ npm start
 ```
 
 El proceso carga automáticamente las variables desde `.env` (sin sobrescribir variables ya definidas por el entorno). `npm start` inicia el transporte stdio y mantiene `stdout` reservado para JSON-RPC. Los logs van a `stderr`.
-
-Para usar el cifrado:
-
-```bash
-# Debian / Ubuntu
-sudo apt-get update && sudo apt-get install -y qpdf
-
-# Alpine
-sudo apk add qpdf
-
-# RHEL / AlmaLinux (según repositorios habilitados)
-sudo dnf install -y qpdf
-```
 
 ## Transporte HTTP remoto
 
@@ -84,7 +69,7 @@ Autenticación HTTP: `Authorization: Bearer <PDF_MCP_AUTH_TOKEN>`. Para un despl
 
 ## Docker / Podman
 
-El contenedor incluye Node 22, qpdf, carga `env_file: .env` y ejecuta con el usuario no privilegiado `node`. Por defecto el puerto se publica solo en loopback del host.
+El contenedor incluye Node 22, carga `env_file: .env` y ejecuta con el usuario no privilegiado `node`. Por defecto el puerto se publica solo en loopback del host.
 
 ```bash
 cp .env.example .env
@@ -105,17 +90,18 @@ Para que otro contenedor de la misma red se conecte, usa el DNS del servicio `mc
 
 ## Conectar desde clientes MCP
 
-### OpenCode (configuración portable entre proyectos)
+### OpenCode (configuración local del proyecto)
 
-Instala el comando una sola vez:
+Si solo vas a usar este MCP en este proyecto, decláralo únicamente en el `opencode.json` del repositorio y **no lo añadas a la configuración global**.
+
+Construye el servidor una vez (no hace falta `npm link` ni instalar el comando globalmente):
 
 ```bash
 npm install
 npm run build
-npm link
 ```
 
-Después, el mismo `opencode.json` funciona en cualquier proyecto:
+En el `opencode.json` del proyecto, apunta al build con una ruta relativa. OpenCode inicia el proceso con el workspace como directorio de trabajo, así que abre el proyecto desde la raíz del repositorio (si abres una subcarpeta, `dist/index.js` no se resolverá):
 
 ```json
 {
@@ -124,14 +110,35 @@ Después, el mismo `opencode.json` funciona en cualquier proyecto:
     "servers": {
       "pdf": {
         "type": "local",
-        "command": ["cmd", "/c", "mcp-pdf-server"]
+        "command": ["node", "dist/index.js", "--stdio"],
+        "cwd": ".",
+        "protocol": "legacy"
       }
     }
   }
 }
 ```
 
-En macOS/Linux usa `"command": ["mcp-pdf-server"]`. Si prefieres no usar `npm link`, la alternativa es `"command": ["node", "C:\\ruta\\mcp-pdf-server\\dist\\index.js"]`.
+`protocol: "legacy"` evita el sondeo `server/discover` de la revisión 2026-07-28, que este servidor no implementa. No existe un campo `version` para servidores MCP locales: la versión efectiva es la del `package.json` y el `dist/` al que apunta `command`.
+
+Si además quieres usarlo desde otros proyectos, la alternativa opcional es declararlo en `~/.config/opencode/opencode.json` con una ruta absoluta al `dist/index.js` de esta instalación:
+
+```json
+{
+  "$schema": "https://opencode.ai/config.json",
+  "mcp": {
+    "servers": {
+      "pdf": {
+        "type": "local",
+        "command": ["node", "C:\\ruta\\a\\mcp-pdf-server\\dist\\index.js", "--stdio"],
+        "protocol": "legacy"
+      }
+    }
+  }
+}
+```
+
+Comprueba el estado con `opencode mcp list` (debe mostrar `✓ pdf connected`). El antiguo comando `["cmd", "/c", "mcp-pdf-server"]` solo funciona si hiciste `npm link`; si el comando no está en `PATH`, OpenCode falla con `"mcp-pdf-server" no se reconoce como un comando`.
 
 Cómo se resuelven las rutas desde cualquier proyecto (Windows, macOS y Linux):
 
@@ -180,14 +187,13 @@ Envía el bearer token configurado en `PDF_MCP_AUTH_TOKEN`.
 
 ## Flujo recomendado para un agente IA
 
-1. Invoca `get_pdf_server_info` al inicio de la sesión para conocer la raíz del proyecto activo (`workspace.primaryRoot`), la carpeta de salida por defecto (`output.directory`), las carpetas permitidas (`output.allowedRoots`), las fuentes instaladas y la disponibilidad de `qpdf`.
+1. Invoca `get_pdf_server_info` al inicio de la sesión para conocer la raíz del proyecto activo (`workspace.primaryRoot`), la carpeta de salida por defecto (`output.directory`), las carpetas permitidas (`output.allowedRoots`) y las fuentes instaladas.
 2. Invoca `list_pdf_components` con la categoría necesaria (o `all`) para descubrir el catálogo y el esquema.
 3. Construye un AST JSON con componentes estructurados. No generes HTML ni estilos arbitrarios.
 4. Invoca `validate_pdf_ast` con el documento completo.
 5. Corrige todos los errores y considera las advertencias (p. ej. columnas ausentes o imágenes externas). La validación comprueba la sintaxis de las URLs, pero no realiza peticiones de red; la descarga se intenta durante la generación y cualquier fallo deja un placeholder.
 6. Invoca `generate_pdf` indicando `outputDir` si el usuario pidió una carpeta específica del proyecto (por ejemplo `"."` o `"docs/informes"`), y conserva `path`, `relativePath`, `pages`, `bytes` y `warnings` de la respuesta.
 7. Para localizar PDFs ya creados en el proyecto usa `list_pdfs`; para documentos compuestos usa `merge_pdfs` (que también acepta `outputDir`).
-8. Para distribuir documentos protegidos usa `apply_pdf_security` con una contraseña de propietario de al menos 8 caracteres y preferiblemente una frase larga.
 
 El agente debería tratar el PDF generado como un artefacto que debe verificarse: abrir/renderizar una muestra, revisar número de páginas, tablas, imágenes y márgenes antes de distribuirlo.
 
@@ -241,7 +247,7 @@ Cada `SectionTitle` admite `autoNumber: true` para numerar secuencialmente los t
 - Las imágenes remotas solo admiten HTTPS y se comprueba DNS contra rangos privados/reservados, se fija la IP de descarga y se vuelven a comprobar las redirecciones.
 - Timeout predeterminado: 5 segundos. Límite predeterminado: 8 MiB por imagen, 40 fuentes únicas y 40 MiB agregados por documento. Se usa `sharp` para rasterizar y normalizar a PNG.
 - Si una imagen no se puede cargar, el PDF muestra `[Imagen no disponible]` y la generación continúa.
-- El output y los PDFs de entrada de las herramientas de merge/security están aislados en `PDF_MCP_OUTPUT_DIR`. El merge limita la entrada agregada a 250 MiB y 2500 páginas; el AST limita su tamaño y profundidad, y los QR únicos por documento a 100.
+- El output y los PDFs de entrada de `merge_pdfs` están aislados en `PDF_MCP_OUTPUT_DIR`. El merge limita la entrada agregada a 250 MiB y 2500 páginas; el AST limita su tamaño y profundidad, y los QR únicos por documento a 100.
 - La autenticación de HTTP no sustituye TLS ni una red privada. No publiques el puerto sin un proxy TLS y reglas de firewall.
 
 ## Paginación y fidelidad
@@ -251,17 +257,6 @@ Cada `SectionTitle` admite `autoNumber: true` para numerar secuencialmente los t
 - Los `SectionTitle` usan `minPresenceAhead`, por lo que un título nunca queda huérfano al pie de página.
 - Las tablas que caben en una página se mantienen indivisibles y dibujan su cabecera una sola vez. Solo las tablas que superan el alto de página usan cabecera `fixed`, que React-PDF repite en las páginas de continuación; en ese caso conviene ubicar tablas extensas al final de una sección o insertar un `PageBreak` al terminar la tabla si no deben aparecer en páginas posteriores. Las filas individuales no se parten entre páginas.
 - La cabecera/pie general se repite en todas las páginas y admite paginación `Página n de N`.
-
-## Seguridad PDF y metadatos
-
-`apply_pdf_security` utiliza `pdf-lib` para metadatos y `qpdf` para cifrado AES-256:
-
-- `permissions.printing=false` bloquea impresión.
-- `permissions.copying=false` bloquea extracción/copia.
-- `ownerPassword` es obligatorio para cifrado o restricciones.
-- qpdf recibe contraseñas a través de argumentos del proceso; limita el acceso al host/namespace y ejecuta el servicio con una cuenta de sistema dedicada. Para entornos con requisitos de secreto de proceso más estrictos, usa un wrapper de qpdf que lea credenciales desde un descriptor protegido.
-
-Por defecto la herramienta conserva impresión y copia; para restringirlos debes indicar explícitamente `false`. Las restricciones de PDF son controles de interoperabilidad, no DRM absoluto: un lector o herramienta que ignore permisos puede no respetarlas.
 
 ## Fuentes y sistema de estilos
 
@@ -287,7 +282,7 @@ npm run smoke
 npm start
 ```
 
-`npm run smoke` ejecuta tres pruebas end-to-end contra `dist/`: `tests/e2e-smoke.mjs` (stdio: catálogo, validación, generación, unión, metadatos, cifrado AES-256 con qpdf, sandbox y saltos de página), `tests/cwd-smoke.mjs` (el servidor arranca desde carpetas ajenas: usa su propio `.env`/assets y escribe en `<workspace>/output`) y `tests/http-smoke.mjs` (Streamable HTTP: health check, bearer token y generación). Las comprobaciones que dependen de qpdf se omiten si no está instalado.
+`npm run smoke` ejecuta tres pruebas end-to-end contra `dist/`: `tests/e2e-smoke.mjs` (stdio: catálogo, validación, generación, unión, sandbox y saltos de página), `tests/cwd-smoke.mjs` (el servidor arranca desde carpetas ajenas: usa su propio `.env`/assets y escribe en `<workspace>/output`) y `tests/http-smoke.mjs` (Streamable HTTP: health check, bearer token y generación).
 
 Prueba MCP con:
 

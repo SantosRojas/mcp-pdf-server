@@ -13,7 +13,7 @@ import { generatePdf } from '../src/tools/generatePdf.js';
 import { generatePdfInputSchema } from '../src/schemas/ast.js';
 import { buildWorkspace } from '../src/runtime/workspace.js';
 
-test('MCP server exposes 8 annotated tools, MCP resources, and MCP prompts for AI agents', async () => {
+test('MCP server exposes 7 annotated tools, MCP resources, and MCP prompts for AI agents', async () => {
   const server = createPdfMcpServer();
   const client = new Client({ name: 'ergonomics-test', version: '1.0.0' });
   const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
@@ -23,7 +23,6 @@ test('MCP server exposes 8 annotated tools, MCP resources, and MCP prompts for A
     const toolsRes = await client.listTools();
     const names = toolsRes.tools.map((t) => t.name).sort();
     assert.deepEqual(names, [
-      'apply_pdf_security',
       'generate_pdf',
       'get_pdf_server_info',
       'inspect_pdf',

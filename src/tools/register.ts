@@ -8,7 +8,6 @@ import { validateAst } from './validateAst.js';
 import { generatePdf } from './generatePdf.js';
 import { inspectPdfDocument } from './inspectPdf.js';
 import { mergePdfs } from './mergePdfs.js';
-import { applyPdfSecurity } from './securityPdf.js';
 import { getServerInfo } from './serverInfo.js';
 import { listPdfs } from './listPdfs.js';
 import {
@@ -16,8 +15,6 @@ import {
   inspectPdfInputSchema,
   listPdfsInputSchema,
   mergePdfsInputSchema,
-  securityPdfInputSchema,
-  securityPdfToolInputSchema,
   serverInfoInputSchema,
   validatePdfAstInputSchema
 } from '../schemas/ast.js';
@@ -178,27 +175,6 @@ export function registerPdfTools(server: McpServer): void {
       try {
         const workspace = await getWorkspace(server);
         return ok(await mergePdfs(mergePdfsInputSchema.parse(input), workspace));
-      } catch (error) { return fail(error); }
-    }
-  );
-
-  server.registerTool(
-    'apply_pdf_security',
-    {
-      title: 'Aplicar metadatos y cifrado AES-256',
-      description: 'Actualiza metadatos y opcionalmente cifra el PDF con AES-256 y restricciones de impresión/copia vía qpdf.',
-      inputSchema: securityPdfToolInputSchema,
-      annotations: {
-        readOnlyHint: false,
-        destructiveHint: false,
-        idempotentHint: false,
-        openWorldHint: false
-      }
-    },
-    async (input) => {
-      try {
-        const workspace = await getWorkspace(server);
-        return ok(await applyPdfSecurity(securityPdfInputSchema.parse(input), workspace));
       } catch (error) { return fail(error); }
     }
   );
