@@ -47,20 +47,34 @@ function fallbackRoot(): string {
   return workspaceRoot;
 }
 
+interface WorkspaceOptions {
+  outputDirSetting?: string | undefined;
+  extraAllowedDirs?: string[];
+  allowAnyPath?: boolean;
+}
+
+function resolveRoots(declaredRoots: string[]): { cleanDeclared: string[]; roots: string[] } {
+  const cleanDeclared = uniquePaths(declaredRoots);
+  return { cleanDeclared, roots: cleanDeclared.length > 0 ? cleanDeclared : [fallbackRoot()] };
+}
+
+function resolveSettings(options?: WorkspaceOptions): { outputSetting: string | undefined; extraDirs: string[]; allowAnyPath: boolean } {
+  const outputSetting = options && 'outputDirSetting' in options ? options.outputDirSetting : config.outputDirSetting;
+  return {
+    outputSetting,
+    extraDirs: options?.extraAllowedDirs ?? config.extraAllowedDirs,
+    allowAnyPath: options?.allowAnyPath ?? config.allowAnyPath
+  };
+}
+
 /**
  * Pure builder used by both the MCP roots resolver and direct programmatic callers.
  * When `declaredRoots` is empty, it falls back to the process working directory.
  */
-export function buildWorkspace(
-  declaredRoots: string[] = [],
-  options?: { outputDirSetting?: string | undefined; extraAllowedDirs?: string[]; allowAnyPath?: boolean }
-): WorkspaceInfo {
-  const cleanDeclared = uniquePaths(declaredRoots);
-  const roots = cleanDeclared.length > 0 ? cleanDeclared : [fallbackRoot()];
+export function buildWorkspace(declaredRoots: string[] = [], options?: WorkspaceOptions): WorkspaceInfo {
+  const { cleanDeclared, roots } = resolveRoots(declaredRoots);
   const primaryRoot = roots[0]!;
-  const outputSetting = options && 'outputDirSetting' in options ? options.outputDirSetting : config.outputDirSetting;
-  const extraDirs = options?.extraAllowedDirs ?? config.extraAllowedDirs;
-  const allowAnyPath = options?.allowAnyPath ?? config.allowAnyPath;
+  const { outputSetting, extraDirs, allowAnyPath } = resolveSettings(options);
   const outputDir = outputSetting
     ? resolveUserPath(primaryRoot, outputSetting)
     : path.join(primaryRoot, 'output');

@@ -6,7 +6,7 @@
         "type": "local",
         "command": ["node", "dist/index.js", "--stdio"],
         "cwd": ".",
-        "protocol": "legacy"
+        "protocol": "2026-07-28"
       }
     }
   }

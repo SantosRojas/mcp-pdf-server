@@ -11,3 +11,7 @@ output/*
 # Local agent tooling and one-off business reports (never versioned).
 .serena/
 reports/
+
+# Uncle Bob tooling output (crapper/dryer/mutator) and coverage reports.
+.metrics/
+target/

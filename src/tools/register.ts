@@ -50,7 +50,7 @@ const READ_ONLY_ANNOTATIONS = {
   openWorldHint: false
 } as const;
 
-export function registerPdfTools(server: McpServer): void {
+function registerServerInfoTool(server: McpServer): void {
   server.registerTool(
     'get_pdf_server_info',
     {
@@ -64,7 +64,9 @@ export function registerPdfTools(server: McpServer): void {
       catch (error) { return fail(error); }
     }
   );
+}
 
+function registerListComponentsTool(server: McpServer): void {
   server.registerTool(
     'list_pdf_components',
     {
@@ -88,7 +90,9 @@ export function registerPdfTools(server: McpServer): void {
       } catch (error) { return fail(error); }
     }
   );
+}
 
+function registerValidateAstTool(server: McpServer): void {
   server.registerTool(
     'validate_pdf_ast',
     {
@@ -104,7 +108,9 @@ export function registerPdfTools(server: McpServer): void {
       } catch (error) { return fail(error); }
     }
   );
+}
 
+function registerGeneratePdfTool(server: McpServer): void {
   server.registerTool(
     'generate_pdf',
     {
@@ -125,7 +131,9 @@ export function registerPdfTools(server: McpServer): void {
       } catch (error) { return fail(error); }
     }
   );
+}
 
+function registerInspectPdfTool(server: McpServer): void {
   server.registerTool(
     'inspect_pdf',
     {
@@ -141,7 +149,9 @@ export function registerPdfTools(server: McpServer): void {
       } catch (error) { return fail(error); }
     }
   );
+}
 
+function registerListPdfsTool(server: McpServer): void {
   server.registerTool(
     'list_pdfs',
     {
@@ -157,7 +167,9 @@ export function registerPdfTools(server: McpServer): void {
       } catch (error) { return fail(error); }
     }
   );
+}
 
+function registerMergePdfsTool(server: McpServer): void {
   server.registerTool(
     'merge_pdfs',
     {
@@ -178,6 +190,16 @@ export function registerPdfTools(server: McpServer): void {
       } catch (error) { return fail(error); }
     }
   );
+}
+
+export function registerPdfTools(server: McpServer): void {
+  registerServerInfoTool(server);
+  registerListComponentsTool(server);
+  registerValidateAstTool(server);
+  registerGeneratePdfTool(server);
+  registerInspectPdfTool(server);
+  registerListPdfsTool(server);
+  registerMergePdfsTool(server);
 }
 
 export function getCatalogPayload() {
