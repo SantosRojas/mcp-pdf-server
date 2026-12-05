@@ -1,6 +1,5 @@
 import path from 'node:path';
-import type { Server } from '@modelcontextprotocol/sdk/server/index.js';
-import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import type { Server, McpServer } from '@modelcontextprotocol/server';
 import { config, serverRoot, workspaceRoot } from '../config.js';
 import { isWithin, pathFromFileUri, resolveUserPath, uniquePaths } from '../utils/paths.js';
 

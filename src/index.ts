@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
+import { StdioServerTransport } from '@modelcontextprotocol/server/stdio';
 import { createPdfMcpServer } from './server.js';
 import { startHttpTransport } from './transports/http.js';
 import { config } from './config.js';

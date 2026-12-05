@@ -6,9 +6,8 @@ import { promises as fs, realpathSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { Client } from '@modelcontextprotocol/sdk/client/index.js';
-import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
-import { ListRootsRequestSchema } from '@modelcontextprotocol/sdk/types.js';
+import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
+import { Client } from '@modelcontextprotocol/client';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const base = path.join(os.tmpdir(), 'opencode', `pdf-cwd-smoke-${process.pid}`);
@@ -61,7 +60,7 @@ async function withServer(cwd, env, work, roots = undefined) {
     ? new Client({ name: 'mcp-pdf-cwd-smoke', version: '1.0.0' }, { capabilities: { roots: { listChanged: true } } })
     : new Client({ name: 'mcp-pdf-cwd-smoke', version: '1.0.0' });
   if (roots) {
-    client.setRequestHandler(ListRootsRequestSchema, async () => ({
+    client.setRequestHandler('roots/list', async () => ({
       roots: roots.map((dir) => ({ uri: pathToFileURL(dir).href, name: path.basename(dir) }))
     }));
   }

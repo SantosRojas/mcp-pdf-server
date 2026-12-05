@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { promises as fs } from 'node:fs';
 import { z } from 'zod';
-import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import type { McpServer } from '@modelcontextprotocol/server';
 import { serverRoot } from '../config.js';
 
 async function readServerFile(relPath: string): Promise<string> {
@@ -66,10 +66,10 @@ export function registerPdfResourcesAndPrompts(server: McpServer): void {
     {
       title: 'Generar informe ejecutivo profesional',
       description: 'Blueprint para crear un informe ejecutivo con portada, índice, KPIs con sparklines, narrativa Markdown, gráficos y revisión de layout.',
-      argsSchema: {
+      argsSchema: z.object({
         topic: z.string().describe('Tema u objetivo central del informe ejecutivo'),
         locale: z.string().optional().describe('Locale BCP 47 opcional, p. ej. es-PE o en-US')
-      }
+      })
     },
     ({ topic, locale }) => ({
       messages: [{
@@ -100,10 +100,10 @@ export function registerPdfResourcesAndPrompts(server: McpServer): void {
     {
       title: 'Generar especificación técnica / arquitectura',
       description: 'Blueprint para RFCs, diseños de arquitectura y documentación técnica con diagramas de flujo, bloques de código exportables y tablas.',
-      argsSchema: {
+      argsSchema: z.object({
         systemName: z.string().describe('Nombre del sistema, servicio o RFC'),
         locale: z.string().optional().describe('Locale BCP 47 opcional, p. ej. es-PE o en-US')
-      }
+      })
     },
     ({ systemName, locale }) => ({
       messages: [{
@@ -126,10 +126,10 @@ export function registerPdfResourcesAndPrompts(server: McpServer): void {
     {
       title: 'Generar propuesta comercial / cotización',
       description: 'Blueprint para propuestas de servicios o proyectos con alcance, cronograma Timeline, inversión y bloque de firmas.',
-      argsSchema: {
+      argsSchema: z.object({
         clientName: z.string().describe('Nombre del cliente u organización destinataria'),
         projectScope: z.string().optional().describe('Resumen opcional del alcance o entregables')
-      }
+      })
     },
     ({ clientName, projectScope }) => ({
       messages: [{
@@ -151,10 +151,10 @@ export function registerPdfResourcesAndPrompts(server: McpServer): void {
     {
       title: 'Generar factura o estado de cuenta',
       description: 'Blueprint compacto de una página para facturas, recibos u órdenes de compra con verificación aritmética.',
-      argsSchema: {
+      argsSchema: z.object({
         customer: z.string().describe('Cliente o razón social'),
         currency: z.string().optional().describe('Código ISO 4217 de 3 letras, p. ej. PEN, USD, EUR')
-      }
+      })
     },
     ({ customer, currency }) => ({
       messages: [{

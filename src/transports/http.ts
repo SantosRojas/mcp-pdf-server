@@ -1,11 +1,11 @@
 import { createServer as createHttpServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { randomUUID, timingSafeEqual } from 'node:crypto';
-import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
-import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import type { McpServer } from '@modelcontextprotocol/server';
+import { NodeStreamableHTTPServerTransport } from '@modelcontextprotocol/node';
 import { config } from '../config.js';
 import { createPdfMcpServer } from '../server.js';
 
-interface SessionRecord { server: McpServer; transport: StreamableHTTPServerTransport; }
+interface SessionRecord { server: McpServer; transport: NodeStreamableHTTPServerTransport; }
 
 export interface SessionRegistryOptions<T> {
   maxSessions: number;
@@ -158,7 +158,7 @@ async function handleMcp(req: IncomingMessage, res: ServerResponse): Promise<voi
     reservedSlot = true;
     const mcpServer = createPdfMcpServer();
     let initializedId: string | undefined;
-    const transport = new StreamableHTTPServerTransport({
+    const transport = new NodeStreamableHTTPServerTransport({
       sessionIdGenerator: () => randomUUID(),
       onsessioninitialized: (id) => {
         initializedId = id;

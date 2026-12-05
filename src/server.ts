@@ -1,5 +1,4 @@
-import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import { RootsListChangedNotificationSchema } from '@modelcontextprotocol/sdk/types.js';
+import { McpServer } from '@modelcontextprotocol/server';
 import { registerPdfTools } from './tools/register.js';
 import { registerPdfResourcesAndPrompts } from './resources/register.js';
 import { getWorkspace, invalidateWorkspace } from './runtime/workspace.js';
@@ -14,7 +13,7 @@ export function createPdfMcpServer(): McpServer {
   server.server.oninitialized = () => {
     void getWorkspace(server).catch(() => undefined);
   };
-  server.server.setNotificationHandler(RootsListChangedNotificationSchema, async () => {
+  server.server.setNotificationHandler('notifications/roots/list_changed', async () => {
     invalidateWorkspace(server);
     await getWorkspace(server).catch(() => undefined);
   });

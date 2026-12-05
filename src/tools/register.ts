@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import type { McpServer } from '@modelcontextprotocol/server';
 import { componentCatalog, documentFeatures } from '../components/catalog.js';
 import { getComponentSchema } from '../engine/validate.js';
 import { getWorkspace } from '../runtime/workspace.js';
