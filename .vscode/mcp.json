@@ -1,0 +1,13 @@
+{
+  "servers": {
+    "pdf": {
+      "type": "stdio",
+      "command": "node",
+      "args": ["${workspaceFolder}/dist/index.js", "--stdio"],
+      "cwd": "${workspaceFolder}",
+      "env": {
+        "PDF_MCP_TRANSPORT": "stdio"
+      }
+    }
+  }
+}

@@ -30,6 +30,8 @@ test('MCP server exposes 7 annotated tools, MCP resources, and MCP prompts for A
       'merge_pdfs',
       'validate_pdf_ast'
     ]);
+    assert.match(toolsRes.tools.find((tool) => tool.name === 'generate_pdf')?.description ?? '', /validate_pdf_ast -> generate_pdf -> inspect_pdf/);
+    assert.match(toolsRes.tools.find((tool) => tool.name === 'inspect_pdf')?.description ?? '', /regenera e inspecciona de nuevo/);
 
     const readOnlyNames = new Set(['get_pdf_server_info', 'list_pdf_components', 'validate_pdf_ast', 'inspect_pdf', 'list_pdfs']);
     for (const tool of toolsRes.tools) {

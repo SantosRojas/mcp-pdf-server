@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { promises as fs } from 'node:fs';
 import { PDFDocument } from 'pdf-lib';
+import { serverRoot } from '../config.js';
 import type { InspectPdfInput } from '../schemas/ast.js';
 import { defaultWorkspace, type WorkspaceInfo } from '../runtime/workspace.js';
 import { resolveExistingPdf } from '../utils/files.js';
@@ -79,7 +80,12 @@ export async function inspectPdfDocument(
   if (!encrypted) {
     const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs').catch(() => null);
     if (pdfjs && typeof pdfjs.getDocument === 'function') {
-      const task = pdfjs.getDocument({ data: new Uint8Array(bytes), useSystemFonts: false });
+      const task = pdfjs.getDocument({
+        data: new Uint8Array(bytes),
+        useSystemFonts: false,
+        isEvalSupported: false,
+        standardFontDataUrl: `${path.join(serverRoot, 'node_modules', 'pdfjs-dist', 'standard_fonts')}${path.sep}`
+      });
       try {
         const doc = await task.promise;
         textLayerAvailable = true;

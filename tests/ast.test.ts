@@ -4,7 +4,7 @@ import { generatePdfInputSchema, validatePdfAstInputSchema } from '../src/schema
 import { getComponentSchema, validatePdfAst } from '../src/engine/validate.js';
 import { computeFlowchartLayout, cyclicFlowchartEdges, wrapFlowchartText } from '../src/engine/flowchartLayout.js';
 import { splitInlineMarkup } from '../src/engine/inlineMarkup.js';
-import { flowchartPalette, luminance, metricValueSize, mix, readableText, withAlpha } from '../src/engine/design.js';
+import { contrastRatio, ensureContrastOnWhite, flowchartPalette, luminance, metricValueSize, mix, readableText, withAlpha } from '../src/engine/design.js';
 import { registerOptionalFonts, resolveTheme } from '../src/engine/themeProvider.js';
 import { buildWorkspace, isPathAllowed } from '../src/runtime/workspace.js';
 import { componentCatalog } from '../src/components/catalog.js';
@@ -257,9 +257,32 @@ test('resolves Inter, headingFontFamily, JetBrainsMono and derived design palett
   assert.equal(theme.mono, 'JetBrainsMono');
   assert.equal(theme.onPrimary, '#FFFFFF');
   assert.equal(readableText('#F8FAFC'), '#17212F');
+  assert.ok((contrastRatio(theme.muted, '#FFFFFF') ?? 0) >= 4.5);
   assert.match(withAlpha('#2F75B5', 0.12), /^rgba\(/);
   assert.match(mix('#173B67', '#FFFFFF', 0.5), /^#[0-9a-f]{6}$/i);
   assert.ok(metricValueSize('S/ 1,245,800.00 (consolidado)') < metricValueSize('S/ 120'));
+});
+
+test('enforces readable muted theme text and warns before normalizing low-contrast overrides', () => {
+  const presets = ['corporate_blue', 'modern_minimal', 'executive_dark', 'financial_classic', 'technical_docs'] as const;
+  for (const preset of presets) {
+    const parsed = generatePdfInputSchema.parse({ filename: `theme-${preset}`, theme: { preset }, content: [{ type: 'Text', text: 'Contrast check' }] });
+    const { theme } = resolveTheme(parsed.theme);
+    assert.ok((contrastRatio(theme.muted, '#FFFFFF') ?? 0) >= 4.5, `${preset} muted text should meet WCAG AA on white`);
+  }
+
+  const color = '#AABBCC';
+  const parsed = generatePdfInputSchema.parse({
+    filename: 'low-contrast-theme',
+    theme: { mutedColor: color },
+    content: [{ type: 'Text', text: 'Contrast check' }]
+  });
+  const validation = validatePdfAst(parsed);
+  assert.ok(validation.warnings.some((warning) => warning.code === 'THEME_MUTED_CONTRAST'));
+  const adjusted = resolveTheme(parsed.theme).theme.muted;
+  assert.notEqual(adjusted, color);
+  assert.ok((contrastRatio(adjusted, '#FFFFFF') ?? 0) >= 4.5);
+  assert.equal(ensureContrastOnWhite('#64748B'), '#64748B');
 });
 
 test('flowchartPalette uses solid #RRGGBB hex backgrounds with high text contrast across presets and shorthand/bright accents', () => {

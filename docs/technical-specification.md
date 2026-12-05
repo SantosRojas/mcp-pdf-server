@@ -18,7 +18,7 @@ Desarrollar un servidor **Model Context Protocol (MCP)** de nivel de producción
 
 * **Runtime & Lenguaje:** Node.js (v20+) con TypeScript (Strict Mode).
 
-* **Protocolo MCP:** paquetes oficiales v2 `@modelcontextprotocol/server`, `@modelcontextprotocol/client` y `@modelcontextprotocol/node`. Transporte stdio con `serveStdio` (negocia la revisión 2026-07-28 vía `server/discover` y mantiene compatibilidad con el handshake `initialize` de clientes anteriores) y Streamable HTTP para despliegues remotos.
+* **Protocolo MCP:** paquetes oficiales v2 `@modelcontextprotocol/server`, `@modelcontextprotocol/client` y `@modelcontextprotocol/node`. Transporte stdio con `serveStdio` (negocia la revisión 2026-07-28 vía `server/discover` y mantiene compatibilidad con el handshake `initialize` de clientes anteriores) y Streamable HTTP para despliegues remotos, detrás de un proxy que termine TLS.
 
 * **Motor de Renderizado:** `@react-pdf/renderer` + `react` (v18+).
 

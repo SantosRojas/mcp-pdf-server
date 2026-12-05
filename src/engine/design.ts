@@ -107,9 +107,32 @@ export function luminance(hex: string): number {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
 
-/** White text on dark fills, near-black text on light fills (table headers, badges, chips). */
+export function contrastRatio(first: string, second: string): number | undefined {
+  if (!parseHex(first) || !parseHex(second)) return undefined;
+  const firstLuminance = luminance(first);
+  const secondLuminance = luminance(second);
+  return (Math.max(firstLuminance, secondLuminance) + 0.05) / (Math.min(firstLuminance, secondLuminance) + 0.05);
+}
+
+/** Darkens small muted text on white until it meets WCAG AA contrast when possible. */
+export function ensureContrastOnWhite(foreground: string, minimum = 4.5): string {
+  if (!/^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(foreground)) return foreground;
+  if ((contrastRatio(foreground, '#FFFFFF') ?? 0) >= minimum) return foreground;
+
+  let low = 0;
+  let high = 1;
+  for (let iteration = 0; iteration < 16; iteration += 1) {
+    const midpoint = (low + high) / 2;
+    if ((contrastRatio(mix(foreground, '#000000', midpoint), '#FFFFFF') ?? 0) >= minimum) high = midpoint;
+    else low = midpoint;
+  }
+  return mix(foreground, '#000000', high);
+}
+
+/** Chooses the higher-contrast text color for labels on solid fills. */
 export function readableText(background: string): string {
-  return luminance(background) > 0.55 ? '#17212F' : '#FFFFFF';
+  const dark = '#17212F';
+  return (contrastRatio(dark, background) ?? 0) >= (contrastRatio('#FFFFFF', background) ?? 0) ? dark : '#FFFFFF';
 }
 
 export function chartPalette(primary: string, accent: string): string[] {

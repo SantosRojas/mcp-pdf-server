@@ -3,6 +3,7 @@ import path from 'node:path';
 import { z } from 'zod';
 import { componentCatalog } from '../components/catalog.js';
 import { cyclicFlowchartEdges } from './flowchartLayout.js';
+import { ensureContrastOnWhite } from './design.js';
 import { generatePdfInputSchema, type GeneratePdfInput } from '../schemas/ast.js';
 import { config } from '../config.js';
 
@@ -13,6 +14,16 @@ let cachedComponentSchema: unknown;
 export function validateSemanticAst(parsed: GeneratePdfInput): { valid: boolean; errors: ValidationIssue[]; warnings: ValidationIssue[] } {
   const errors: ValidationIssue[] = [];
   const warnings: ValidationIssue[] = [];
+  if (parsed.theme.mutedColor) {
+    const readableMuted = ensureContrastOnWhite(parsed.theme.mutedColor);
+    if (readableMuted !== parsed.theme.mutedColor) {
+      warnings.push({
+        path: 'theme.mutedColor',
+        message: `El color mutedColor no alcanza contraste WCAG AA sobre blanco; se oscurecerá a ${readableMuted} al generar el PDF.`,
+        code: 'THEME_MUTED_CONTRAST'
+      });
+    }
+  }
   if (typeof parsed.settings?.locale === 'string') {
     validateLocale(parsed.settings.locale, 'settings.locale', errors);
   }

@@ -97,7 +97,7 @@ function registerValidateAstTool(server: McpServer): void {
     'validate_pdf_ast',
     {
       title: 'Validar AST PDF sin renderizar',
-      description: 'Valida el documento AST sin renderizar. Devuelve errores con path exacto y advertencias semánticas (totales de factura, límites de imágenes/QR, activos ausentes, pesos de Grid) para autocorrección del agente.',
+      description: 'Valida el AST antes de renderizar y devuelve errores con path exacto y advertencias semánticas (incluido contraste de colores, totales, imágenes y pesos de Grid). Corrige errores y revisa advertencias antes de generate_pdf.',
       inputSchema: validatePdfAstInputSchema,
       annotations: READ_ONLY_ANNOTATIONS
     },
@@ -115,7 +115,7 @@ function registerGeneratePdfTool(server: McpServer): void {
     'generate_pdf',
     {
       title: 'Generar documento PDF profesional',
-      description: 'Genera un PDF profesional a partir de un AST JSON declarativo (incluyendo CoverPage, TableOfContents, Markdown, DataTable, Chart, Flowchart y Section) y lo guarda en disco. Devuelve path absoluto, relativePath, páginas, outline de secciones, tamaño y warnings.',
+      description: 'Genera un PDF profesional a partir del AST validado y lo guarda en el workspace. Flujo recomendado: validate_pdf_ast -> generate_pdf -> inspect_pdf; revisa warnings y corrige páginas vacías o escasas antes de entregar. Devuelve path, páginas, outline y tamaño.',
       inputSchema: generatePdfInputSchema,
       annotations: {
         readOnlyHint: false,
@@ -138,7 +138,7 @@ function registerInspectPdfTool(server: McpServer): void {
     'inspect_pdf',
     {
       title: 'Inspeccionar estructura y paginación de un PDF',
-      description: 'Analiza un PDF existente y devuelve metadatos, dimensiones/orientación por página, densidad de texto, vista previa de contenido y alertas de maquetación (como SPARSE_TRAILING_PAGE cuando la última página quedó casi vacía) para autocorrección del agente.',
+      description: 'Control de calidad posterior a la generación: analiza metadatos, orientación, densidad de texto y páginas vacías o escasas. Si layoutWarnings no está vacío, ajusta el AST, regenera e inspecciona de nuevo antes de entregar.',
       inputSchema: inspectPdfInputSchema,
       annotations: READ_ONLY_ANNOTATIONS
     },

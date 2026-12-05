@@ -22,7 +22,12 @@ const codeDocument = {
 };
 
 async function extractText(bytes: Uint8Array): Promise<string> {
-  const task = getDocument({ data: bytes, useSystemFonts: false, isEvalSupported: false });
+  const task = getDocument({
+    data: bytes,
+    useSystemFonts: false,
+    isEvalSupported: false,
+    standardFontDataUrl: `${path.resolve('node_modules/pdfjs-dist/standard_fonts')}${path.sep}`
+  });
   const pdf = await task.promise;
   const parts: string[] = [];
   for (let index = 1; index <= pdf.numPages; index += 1) {

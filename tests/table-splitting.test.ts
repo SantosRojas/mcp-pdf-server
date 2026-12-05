@@ -1,12 +1,18 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import path from 'node:path';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { renderPdf } from '../src/engine/render.js';
 import { generatePdfInputSchema } from '../src/schemas/ast.js';
 import { shouldSplitTable } from '../src/engine/tableLayout.js';
 
 async function extractPagesText(pdfBytes: Buffer): Promise<string[]> {
-  const task = getDocument({ data: new Uint8Array(pdfBytes), useSystemFonts: false, isEvalSupported: false });
+  const task = getDocument({
+    data: new Uint8Array(pdfBytes),
+    useSystemFonts: false,
+    isEvalSupported: false,
+    standardFontDataUrl: `${path.resolve('node_modules/pdfjs-dist/standard_fonts')}${path.sep}`
+  });
   const pdf = await task.promise;
   const pages: string[] = [];
   for (let i = 1; i <= pdf.numPages; i += 1) {

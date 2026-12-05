@@ -1,4 +1,5 @@
 import { createServer as createHttpServer, type IncomingMessage, type ServerResponse } from 'node:http';
+import type { Server } from 'node:net';
 import { randomUUID, timingSafeEqual } from 'node:crypto';
 import type { McpServer } from '@modelcontextprotocol/server';
 import { NodeStreamableHTTPServerTransport } from '@modelcontextprotocol/node';
@@ -225,22 +226,35 @@ async function handleHttpRequest(req: IncomingMessage, res: ServerResponse): Pro
 }
 
 export async function startHttpTransport(): Promise<void> {
+  const server = createHttpServer((req, res) => { void handleHttpRequest(req, res); });
+  configureHttpTimeouts(server);
+  startNetworkTransport(server);
+}
+
+function configureHttpTimeouts(server: {
+  requestTimeout: number;
+  headersTimeout: number;
+  keepAliveTimeout: number;
+}): void {
+  server.requestTimeout = 30_000;
+  server.headersTimeout = 35_000;
+  server.keepAliveTimeout = 5_000;
+}
+
+function startNetworkTransport(server: Server): void {
   if (!config.authToken && !isLoopback(config.host)) {
     throw new Error('Para escuchar fuera de loopback configura PDF_MCP_AUTH_TOKEN con un token aleatorio largo.');
   }
-  const httpServer = createHttpServer((req, res) => { void handleHttpRequest(req, res); });
-  httpServer.requestTimeout = 30_000;
-  httpServer.headersTimeout = 35_000;
-  httpServer.keepAliveTimeout = 5_000;
-  httpServer.listen(config.port, config.host, () => {
-    console.error(`mcp-pdf-server HTTP listo en http://${config.host}:${config.port}${config.httpPath}`);
+  server.listen(config.port, config.host, () => {
+    const displayHost = config.host.includes(':') && !config.host.startsWith('[') ? `[${config.host}]` : config.host;
+    console.error(`mcp-pdf-server HTTP listo en http://${displayHost}:${config.port}${config.httpPath}`);
   });
   const sweepTimer = setInterval(() => { sessions.evictExpired(); }, 60_000);
   sweepTimer.unref();
   const shutdown = () => {
     clearInterval(sweepTimer);
     for (const session of sessions.values()) void session.transport.close().catch(() => undefined);
-    httpServer.close();
+    server.close();
   };
   process.once('SIGINT', shutdown);
   process.once('SIGTERM', shutdown);

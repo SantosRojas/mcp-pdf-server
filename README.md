@@ -10,10 +10,10 @@ Servidor MCP empresarial para crear, validar e inspeccionar documentos PDF a par
 - **Motor basado en React PDF:** `@react-pdf/renderer` con salida vectorial, paginación, sistema de tokens de diseño (`src/engine/design.ts`) y tipografía editorial con **Inter** (400/600/700 + cursivas) y **JetBrains Mono** (con ligaduras desactivadas para copia literal de código) activadas por defecto.
 - **AST estricto:** Zod 4 (strict objects), límites de tamaño, tipos y validaciones de contenido; esquema JSON Schema generado desde el propio contrato; no existe `eval`, scripting, HTML o CSS arbitrario.
 - **27 componentes de dominio y compilador Markdown determinista:** `CoverPage`, `TableOfContents` (con marcadores outline PDF), `Section` multi-orientación (`portrait`/`landscape`), `Markdown`, `Grid` con `weights`, `DocumentHeader`, `SectionTitle` jerárquico (`1.1.1`), `Text` con enlaces e inline markup, `Callout`, `Quote`, `Badge`, `Timeline`, `BulletList` anidado/checklists vectoriales, `DataTable` con badges/booleanos y `footerRow`, `MetricCard` con `sparkline`, `Chart` (`bar`, `horizontalBar`, `line`, `pie`, `doughnut`), `Flowchart`, `CodeBlock` en 24 lenguajes, `Image` (preservación JPEG + caché SHA-256), `QRCode`, `SignatureBlock` e `InvoiceSummary`.
-- **Temas predefinidos y combinación tipográfica:** `corporate_blue`, `modern_minimal`, `executive_dark`, `financial_classic` y `technical_docs`, con soporte opcional para `theme.headingFontFamily` y paletas de gráficos/callouts/diagramas derivadas dinámicamente del tema.
+- **Temas predefinidos y combinación tipográfica:** `corporate_blue`, `modern_minimal`, `executive_dark`, `financial_classic` y `technical_docs`, con soporte opcional para `theme.headingFontFamily`, contraste legible WCAG AA para texto secundario y paletas de gráficos/callouts/diagramas derivadas dinámicamente del tema.
 - **Composición PDF:** listado y unión de documentos con `pdf-lib`.
 - **Activos:** conversión PNG/JPEG/WebP/SVG a PNG, timeout, límite de bytes, bloqueo de IP privadas y placeholder cuando una imagen falla.
-- **Transporte:** stdio para clientes locales y Streamable HTTP para despliegues remotos. Por stdio, `serveStdio` negocia la revisión **2026-07-28** (`server/discover`) y mantiene el handshake `initialize` para clientes anteriores. Streamable HTTP conserva por ahora el comportamiento de sesión de la era `legacy`; no se habilita el antiguo SSE de compatibilidad.
+- **Transporte:** stdio para clientes locales y Streamable HTTP con sesiones para despliegues remotos. En producción, un proxy como Dockploy/Nginx termina TLS y reenvía al servidor por su red privada; el endpoint público sigue siendo HTTPS. El binding remoto requiere bearer token. Por stdio, `serveStdio` negocia la revisión **2026-07-28** (`server/discover`) y mantiene el handshake `initialize` para clientes anteriores. Streamable HTTP conserva por ahora el comportamiento de sesión de la era `legacy`; no se habilita el antiguo SSE de compatibilidad.
 - **Contenedores:** Docker y Podman mediante Dockerfile/Compose.
 
 ## Requisitos
@@ -37,7 +37,7 @@ El proceso carga automáticamente las variables desde `.env` (sin sobrescribir v
 
 ## Transporte HTTP remoto
 
-El transporte remoto usa MCP Streamable HTTP. El servidor conserva el modo stdio para clientes locales y añade MCP Streamable HTTP con sesiones para despliegues remotos. No expongas el proceso directamente a Internet sin autenticación, TLS y un proxy/reverse proxy correctamente configurado.
+El transporte remoto usa MCP Streamable HTTP con sesiones. El servidor escucha por HTTP y debe exponerse detrás de un proxy TLS (Dockploy, Nginx, Traefik o Caddy), que administra el certificado y publica el endpoint HTTPS. Cualquier binding fuera de loopback requiere bearer token; no expongas directamente el puerto HTTP a Internet.
 
 ```bash
 cp .env.example .env
@@ -55,17 +55,23 @@ PDF_MCP_ALLOWED_HOSTS=localhost,127.0.0.1,::1,pdf-mcp.midominio.local
 PDF_MCP_ALLOWED_ORIGINS=https://mi-cliente.midominio.local
 ```
 
-Inicia:
+Inicia el servidor HTTP:
 
 ```bash
 npm run build
 npm run start:http
 ```
 
-Endpoint MCP: `http://127.0.0.1:3333/mcp`
-Health check: `http://127.0.0.1:3333/healthz`
+Endpoint MCP interno: `http://127.0.0.1:3333/mcp`
+Health check interno: `http://127.0.0.1:3333/healthz`
 
-Autenticación HTTP: `Authorization: Bearer <PDF_MCP_AUTH_TOKEN>`. Para un despliegue público, coloca Nginx/Traefik/Caddy delante y termina TLS en ese proxy. Mantén `PDF_MCP_ALLOWED_HOSTS` y `PDF_MCP_ALLOWED_ORIGINS` en allowlists exactas.
+Los clientes remotos se conectan por HTTPS al proxy; el proxy reenvía MCP al endpoint interno HTTP. Autenticación: `Authorization: Bearer <PDF_MCP_AUTH_TOKEN>`. Mantén `PDF_MCP_ALLOWED_HOSTS` y `PDF_MCP_ALLOWED_ORIGINS` en allowlists exactas.
+
+### Despliegue en Dockploy con Let's Encrypt
+
+Cuando Dockploy administra el dominio y emite el certificado de Let's Encrypt, deja que Dockploy termine TLS y reenvíe las solicitudes por su red privada al puerto interno `3333` del contenedor. En el contenedor configura `PDF_MCP_TRANSPORT=http`, `PDF_MCP_HOST=0.0.0.0`, `PDF_MCP_PORT=3333`, un `PDF_MCP_AUTH_TOKEN` largo y `PDF_MCP_ALLOWED_HOSTS` con el dominio MCP exacto. El certificado vive en Dockploy, no en la aplicación.
+
+El cliente remoto se conecta al endpoint público `https://tu-dominio/mcp`; el health check interno es `http://<contenedor>:3333/healthz`. No hace falta publicar el puerto del contenedor directamente a Internet. Para clientes web añade su origen HTTPS exacto a `PDF_MCP_ALLOWED_ORIGINS`; clientes MCP de escritorio/CLI normalmente no envían `Origin`.
 
 ## Docker / Podman
 
@@ -175,6 +181,8 @@ Configura el comando y, opcionalmente, las rutas que quieras sobrescribir:
 
 Ejemplo también disponible en `examples/mcp-client-config.json`.
 
+Este repositorio incluye `.vscode/mcp.json` para registrar el servidor stdio en la lista MCP del workspace de VS Code. Ejecuta `npm run build` y luego inicia el servidor desde el panel MCP de VS Code; si no aparece, recarga la ventana del workspace.
+
 ### Cliente HTTP
 
 Conecta el cliente MCP compatible con Streamable HTTP a:
@@ -190,10 +198,11 @@ Envía el bearer token configurado en `PDF_MCP_AUTH_TOKEN`.
 1. Invoca `get_pdf_server_info` al inicio de la sesión para conocer la raíz del proyecto activo (`workspace.primaryRoot`), la carpeta de salida por defecto (`output.directory`), las carpetas permitidas (`output.allowedRoots`) y las fuentes instaladas.
 2. Invoca `list_pdf_components` con la categoría necesaria (o `all`) para descubrir el catálogo y el esquema.
 3. Construye un AST JSON con componentes estructurados. No generes HTML ni estilos arbitrarios.
-4. Invoca `validate_pdf_ast` con el documento completo.
+4. Invoca `validate_pdf_ast` con el documento completo; revisa advertencias de contenido y contraste además de corregir errores.
 5. Corrige todos los errores y considera las advertencias (p. ej. columnas ausentes o imágenes externas). La validación comprueba la sintaxis de las URLs, pero no realiza peticiones de red; la descarga se intenta durante la generación y cualquier fallo deja un placeholder.
 6. Invoca `generate_pdf` indicando `outputDir` si el usuario pidió una carpeta específica del proyecto (por ejemplo `"."` o `"docs/informes"`), y conserva `path`, `relativePath`, `pages`, `bytes` y `warnings` de la respuesta.
-7. Para localizar PDFs ya creados en el proyecto usa `list_pdfs`; para documentos compuestos usa `merge_pdfs` (que también acepta `outputDir`).
+7. Invoca `inspect_pdf` sobre el archivo generado y corrige alertas de páginas vacías o escasas antes de entregarlo. Repite inspección tras cada regeneración.
+8. Para localizar PDFs ya creados en el proyecto usa `list_pdfs`; para documentos compuestos usa `merge_pdfs` (que también acepta `outputDir`).
 
 El agente debería tratar el PDF generado como un artefacto que debe verificarse: abrir/renderizar una muestra, revisar número de páginas, tablas, imágenes y márgenes antes de distribuirlo.
 
@@ -282,7 +291,7 @@ npm run smoke
 npm start
 ```
 
-`npm run smoke` ejecuta tres pruebas end-to-end contra `dist/`: `tests/e2e-smoke.mjs` (stdio: catálogo, validación, generación, unión, sandbox y saltos de página), `tests/cwd-smoke.mjs` (el servidor arranca desde carpetas ajenas: usa su propio `.env`/assets y escribe en `<workspace>/output`) y `tests/http-smoke.mjs` (Streamable HTTP: health check, bearer token y generación).
+`npm run smoke` ejecuta pruebas end-to-end contra `dist/`: `tests/e2e-smoke.mjs` (stdio: catálogo, validación, generación, unión, sandbox y saltos de página), `tests/cwd-smoke.mjs` (resolución de workspace) y `tests/http-smoke.mjs` (Streamable HTTP: health check, bearer token y generación).
 
 Prueba MCP con:
 

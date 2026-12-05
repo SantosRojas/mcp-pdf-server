@@ -26,13 +26,13 @@ Fuentes: PDF_MCP_FONT_DIR (locales y opcionales)
 2. **Archivos:** los PDFs de entrada/salida quedan confinados al directorio de salida configurado. Se resuelven enlaces simbólicos antes de operar; los archivos escritos usan temporales y renombrado/enlace atómico.
 3. **Imágenes remotas:** desactivadas por defecto. Al habilitarlas solo se permite HTTPS, se comprueban todas las IP resueltas contra rangos privados/reservados y se fija la IP para evitar DNS rebinding. Se revalidan redirecciones, MIME, tamaño y tiempo.
 4. **Imágenes SVG:** se rechazan scripts, eventos, DTD/entidades, referencias externas, imports y fuentes remotas antes de rasterizar.
-5. **HTTP:** escucha en loopback por defecto. Para binding remoto exige bearer token; aplica allowlists de Host/Origin, máximo de 100 sesiones, cuerpo máximo de 16 MiB y límites de concurrencia de render. CORS preflight y health check no requieren bearer.
+5. **HTTP:** escucha en loopback por defecto. Cualquier binding remoto exige bearer token; producción debe terminar TLS en un proxy y no exponer directamente el puerto HTTP. Aplica allowlists de Host/Origin, máximo de 100 sesiones, cuerpo máximo de 16 MiB y límites de concurrencia de render. CORS preflight y health check no requieren bearer.
 6. **Contención:** Docker corre como usuario no privilegiado, FS de solo lectura, `no-new-privileges`, capacidades eliminadas, tmpfs acotado y límites CPU/memoria/PIDs.
 
 ## Pipeline de generación
 
 1. Se limita el tamaño JSON y la profundidad del árbol.
-2. Zod 4 aplica tipos, enumeraciones, valores por defecto, límites de campos y `strict()`. El esquema JSON Schema se deriva del mismo contrato para evitar divergencias de documentación.
+2. Zod 4 aplica tipos, enumeraciones, valores por defecto, límites de campos y `strict()`. La validación también avisa cuando un color de texto secundario no alcanza contraste WCAG AA y el renderer lo oscurece automáticamente. El esquema JSON Schema se deriva del mismo contrato para evitar divergencias de documentación.
 3. Reglas semánticas comprueban longitudes de series, claves de tabla duplicadas, líneas de código y referencias de imágenes.
 4. Las imágenes se normalizan a PNG; un fallo aislado produce placeholder y warning en vez de abortar todo el documento.
 5. Los QR se preparan en lotes; un valor que no se pueda codificar produce placeholder y warning.

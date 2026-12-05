@@ -19,7 +19,12 @@ let checks = 0;
 // CID fonts like Inter/JetBrains Mono and Base14 PDF fonts across Windows/macOS/Linux).
 async function pdfPageTexts(filePath) {
   const bytes = new Uint8Array(await fs.readFile(filePath));
-  const task = getDocument({ data: bytes, useSystemFonts: false, isEvalSupported: false });
+  const task = getDocument({
+    data: bytes,
+    useSystemFonts: false,
+    isEvalSupported: false,
+    standardFontDataUrl: `${path.join(root, 'node_modules', 'pdfjs-dist', 'standard_fonts')}${path.sep}`
+  });
   const pdf = await task.promise;
   const pages = [];
   for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber += 1) {

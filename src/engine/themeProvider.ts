@@ -6,6 +6,7 @@ import type { GeneratePdfInput } from '../schemas/ast.js';
 import {
   calloutPalette,
   chartPalette,
+  ensureContrastOnWhite,
   flowchartPalette,
   readableText,
   type SemanticColor
@@ -45,7 +46,7 @@ const presets: Record<string, PresetColors> = {
   modern_minimal: { primary: '#20252B', accent: '#4B6478', text: '#20252B', muted: '#6B7280', border: '#E5E7EB', surface: '#F8FAFC' },
   executive_dark: { primary: '#1F2937', accent: '#A78BFA', text: '#202938', muted: '#667085', border: '#D9DCE2', surface: '#F6F5FA' },
   financial_classic: { primary: '#173D2B', accent: '#557A62', text: '#1F2923', muted: '#65736B', border: '#D8E2DA', surface: '#F4F7F4' },
-  technical_docs: { primary: '#263238', accent: '#00796B', text: '#263238', muted: '#607D8B', border: '#CFD8DC', surface: '#F4F7F8' }
+  technical_docs: { primary: '#263238', accent: '#00796B', text: '#263238', muted: '#586D77', border: '#CFD8DC', surface: '#F4F7F8' }
 };
 
 export const themeCatalog = [
@@ -171,7 +172,7 @@ export function resolveTheme(input: GeneratePdfInput['theme']): ResolvedTheme {
   }
   const primary = input.primaryColor ?? base.primary;
   const accent = input.accentColor ?? base.accent;
-  const muted = input.mutedColor ?? base.muted;
+  const muted = ensureContrastOnWhite(input.mutedColor ?? base.muted);
   return {
     theme: {
       ...base,

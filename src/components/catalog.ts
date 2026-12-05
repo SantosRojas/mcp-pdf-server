@@ -43,6 +43,9 @@ export const documentFeatures = {
   fixedHeader: { description: 'Cabecera repetida en páginas de contenido.', properties: ['text', 'showRule', 'height', 'skipFirstPage', 'align'] },
   fixedFooter: { description: 'Pie repetido con texto y número de página localizado.', properties: ['text', 'showPageNumbers', 'showRule', 'height', 'skipFirstPage', 'align'] },
   themes: ['corporate_blue', 'modern_minimal', 'executive_dark', 'financial_classic', 'technical_docs'],
+  readability: {
+    description: 'Los presets mantienen contraste legible; si theme.mutedColor no alcanza WCAG AA sobre blanco, validate_pdf_ast lo advierte y generate_pdf lo oscurece automáticamente.'
+  },
   fonts: {
     families: ['Inter', 'Helvetica', 'Times-Roman', 'Courier', 'Roboto'],
     headingFontFamily: 'Opcional en theme.headingFontFamily para combinar una fuente de títulos/KPIs distinta de la fuente de lectura.',
