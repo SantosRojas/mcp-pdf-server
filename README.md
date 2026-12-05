@@ -112,14 +112,14 @@ En el `opencode.json` del proyecto, apunta al build con una ruta relativa. OpenC
         "type": "local",
         "command": ["node", "dist/index.js", "--stdio"],
         "cwd": ".",
-        "protocol": "legacy"
+        "protocol": "2026-07-28"
       }
     }
   }
 }
 ```
 
-`protocol: "legacy"` evita el sondeo `server/discover` de la revisión 2026-07-28, que este servidor no implementa. No existe un campo `version` para servidores MCP locales: la versión efectiva es la del `package.json` y el `dist/` al que apunta `command`.
+`protocol: "2026-07-28"` exige la revisión moderna: el cliente negocia con `server/discover` y no ejecuta el `initialize` clásico. Si prefieres tolerancia (negociar 2026 cuando esté disponible y caer a `legacy` si no), usa `protocol: "auto"`. El transporte stdio usa `serveStdio`, que fija la era de cada conexión, así que clientes antiguos siguen funcionando con el handshake `initialize`. No existe un campo `version` para servidores MCP locales: la versión efectiva es la del `package.json` y el `dist/` al que apunta `command`.
 
 Si además quieres usarlo desde otros proyectos, la alternativa opcional es declararlo en `~/.config/opencode/opencode.json` con una ruta absoluta al `dist/index.js` de esta instalación:
 
@@ -131,7 +131,7 @@ Si además quieres usarlo desde otros proyectos, la alternativa opcional es decl
       "pdf": {
         "type": "local",
         "command": ["node", "C:\\ruta\\a\\mcp-pdf-server\\dist\\index.js", "--stdio"],
-        "protocol": "legacy"
+        "protocol": "2026-07-28"
       }
     }
   }
