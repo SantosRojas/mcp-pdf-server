@@ -30,10 +30,43 @@ export function validateSemanticAst(parsed: GeneratePdfInput): { valid: boolean;
   const uniqueImages = new Set<string>();
   const uniqueQrs = new Set<string>();
   const walk = (nodes: unknown[], parent = 'content'): void => {
+    let verticalSpacerRun = 0;
+    let spacerRunReported = false;
     nodes.forEach((item, index) => {
       if (!item || typeof item !== 'object') return;
       const node = item as Record<string, unknown>;
       const current = `${parent}.${index}`;
+      const previous = index > 0 && nodes[index - 1] && typeof nodes[index - 1] === 'object'
+        ? nodes[index - 1] as Record<string, unknown>
+        : undefined;
+      if (node.type === 'Spacer' && node.axis !== 'horizontal') {
+        verticalSpacerRun += typeof node.size === 'number' ? node.size : 0;
+        if (verticalSpacerRun >= 48 && !spacerRunReported) {
+          warnings.push({
+            path: `${current}.size`,
+            message: `Este espacio vertical acumulado es de ${verticalSpacerRun} pt; verifica que no deje un hueco excesivo entre bloques.`,
+            code: 'LARGE_VERTICAL_SPACING'
+          });
+          spacerRunReported = true;
+        }
+      } else {
+        verticalSpacerRun = 0;
+        spacerRunReported = false;
+      }
+      if (node.type === 'Text' && typeof node.lineHeight === 'number' && node.lineHeight < 1.1) {
+        warnings.push({
+          path: `${current}.lineHeight`,
+          message: 'Un lineHeight menor que 1.1 puede comprimir o superponer líneas; usa al menos 1.1 para texto corrido.',
+          code: 'TIGHT_TEXT_LINE_HEIGHT'
+        });
+      }
+      if (node.type === 'SectionTitle' && previous?.type === 'SectionTitle') {
+        warnings.push({
+          path: current,
+          message: 'Hay dos SectionTitle consecutivos sin contenido entre ellos; puede quedar una sección vacía o con poco espacio.',
+          code: 'ADJACENT_SECTION_TITLES'
+        });
+      }
       if (node.type === 'Grid' && Array.isArray(node.weights) && typeof node.columns === 'number' && node.weights.length !== node.columns) {
         errors.push({ path: `${current}.weights`, message: `Grid.weights (${node.weights.length}) debe coincidir con columns (${node.columns}).`, code: 'GRID_WEIGHTS_MISMATCH' });
       }

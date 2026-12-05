@@ -31,7 +31,7 @@ test('MCP server exposes 7 annotated tools, MCP resources, and MCP prompts for A
       'validate_pdf_ast'
     ]);
     assert.match(toolsRes.tools.find((tool) => tool.name === 'generate_pdf')?.description ?? '', /validate_pdf_ast -> generate_pdf -> inspect_pdf/);
-    assert.match(toolsRes.tools.find((tool) => tool.name === 'inspect_pdf')?.description ?? '', /regenera e inspecciona de nuevo/);
+    assert.match(toolsRes.tools.find((tool) => tool.name === 'inspect_pdf')?.description ?? '', /regenera e inspecciona de nuevo/i);
 
     const readOnlyNames = new Set(['get_pdf_server_info', 'list_pdf_components', 'validate_pdf_ast', 'inspect_pdf', 'list_pdfs']);
     for (const tool of toolsRes.tools) {
@@ -102,6 +102,35 @@ test('generatePdf returns section outline telemetry and inspectPdfDocument detec
     assert.equal(inspection.pages, 2);
     const warnings = inspection.layoutWarnings as Array<{ code: string }>;
     assert.ok(warnings.some((w) => w.code === 'SPARSE_TRAILING_PAGE'), `Expected SPARSE_TRAILING_PAGE in ${JSON.stringify(warnings)}`);
+  } finally {
+    await fs.rm(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('inspectPdfDocument reports large blank gaps and tight text spacing as visual suggestions', async () => {
+  const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'mcp-pdf-spacing-'));
+  try {
+    const ws = buildWorkspace([tmpDir], { outputDirSetting: tmpDir, extraAllowedDirs: [], allowAnyPath: false });
+    const doc = generatePdfInputSchema.parse({
+      filename: 'spacing-diagnostics',
+      content: [
+        { type: 'Text', text: 'Primera línea.\nSegunda línea.', size: 12, lineHeight: 0.8 },
+        { type: 'Spacer', size: 120 },
+        { type: 'Text', text: 'Texto después del hueco.' },
+        { type: 'PageBreak' },
+        { type: 'Text', text: 'Cierre breve.' }
+      ]
+    });
+
+    const generated = await generatePdf(doc, ws, { preParsed: true });
+    const inspection = await inspectPdfDocument({ filePath: String(generated.path) }, ws);
+    const pageDetails = inspection.pageDetails as Array<{ textBoundsCoveragePercent?: number; minTextGapPt?: number; maxTextGapPt?: number }>;
+    const suggestions = inspection.layoutSuggestions as Array<{ code: string; value: number }>;
+    assert.ok(typeof pageDetails[0]?.textBoundsCoveragePercent === 'number');
+    assert.ok((pageDetails[0]?.maxTextGapPt ?? 0) > 48);
+    assert.ok(suggestions.some((suggestion) => suggestion.code === 'LARGE_VERTICAL_GAP'));
+    assert.ok(suggestions.some((suggestion) => suggestion.code === 'TIGHT_TEXT_SPACING'));
+    assert.ok(suggestions.some((suggestion) => suggestion.code === 'LOW_TEXT_OCCUPANCY'));
   } finally {
     await fs.rm(tmpDir, { recursive: true, force: true });
   }

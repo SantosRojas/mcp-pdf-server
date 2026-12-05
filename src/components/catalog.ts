@@ -46,6 +46,9 @@ export const documentFeatures = {
   readability: {
     description: 'Los presets mantienen contraste legible; si theme.mutedColor no alcanza WCAG AA sobre blanco, validate_pdf_ast lo advierte y generate_pdf lo oscurece automáticamente.'
   },
+  spacingQuality: {
+    description: 'validate_pdf_ast advierte sobre espaciadores verticales acumulados, lineHeight muy comprimido y títulos de sección consecutivos. inspect_pdf mide ocupación aproximada y separación entre líneas en el PDF final.'
+  },
   fonts: {
     families: ['Inter', 'Helvetica', 'Times-Roman', 'Courier', 'Roboto'],
     headingFontFamily: 'Opcional en theme.headingFontFamily para combinar una fuente de títulos/KPIs distinta de la fuente de lectura.',

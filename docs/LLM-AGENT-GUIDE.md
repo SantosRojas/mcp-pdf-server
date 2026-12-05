@@ -19,7 +19,7 @@ El modelo debe producir un documento correcto a partir de datos y requisitos, no
    - `outputDir: "reports/2026"` (o cualquier ruta relativa) para guardar en una subcarpeta del proyecto.
    - Una ruta absoluta dentro del workspace o de `PDF_MCP_ALLOWED_DIRS`.
    La respuesta incluye `path` (absoluto), `relativePath` (relativo al proyecto), `pages`, `outline` de secciones y `warnings`.
-7. **Verificar y autocorregir maquetación (`inspect_pdf`):** llamar a `inspect_pdf` sobre el archivo generado para comprobar orientación por página, densidad de caracteres y alertas como `SPARSE_TRAILING_PAGE` (última página casi vacía con líneas huérfanas). Si aparece `SPARSE_TRAILING_PAGE` o `EMPTY_PAGE`, compactar tablas (`compact: true`), consolidar prosa en `Markdown` o eliminar `PageBreak` sobrantes y regenerar. Repetir la inspección después de cada cambio y entregar solo cuando no queden alertas relevantes.
+7. **Verificar y autocorregir maquetación (`inspect_pdf`):** llamar a `inspect_pdf` sobre el archivo generado para comprobar orientación, ocupación aproximada del texto y separación entre líneas. Corregir `layoutWarnings`; usar `layoutSuggestions` para revisar páginas con poco texto, huecos grandes o líneas apretadas. La estimación usa la capa de texto: gráficos e imágenes pueden ocupar el espacio señalado, por lo que hay que confirmar antes de reducirlo. Repetir la inspección después de cada cambio y entregar solo cuando no queden alertas relevantes.
 8. **Localizar y componer (`list_pdfs`, `merge_pdfs`):** usar `list_pdfs` para descubrir PDFs existentes en el proyecto sin adivinar rutas, y luego `merge_pdfs` cuando sea necesario.
 
 ## Reglas de eficiencia de tokens

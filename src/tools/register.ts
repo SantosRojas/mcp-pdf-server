@@ -138,7 +138,7 @@ function registerInspectPdfTool(server: McpServer): void {
     'inspect_pdf',
     {
       title: 'Inspeccionar estructura y paginación de un PDF',
-      description: 'Control de calidad posterior a la generación: analiza metadatos, orientación, densidad de texto y páginas vacías o escasas. Si layoutWarnings no está vacío, ajusta el AST, regenera e inspecciona de nuevo antes de entregar.',
+      description: 'Control de calidad posterior: analiza densidad, ocupación aproximada y separación entre líneas. layoutWarnings señala problemas claros; layoutSuggestions identifica huecos grandes, páginas con poco texto o líneas apretadas. Gráficos e imágenes pueden ocupar esos espacios: confirma visualmente antes de corregir. Regenera e inspecciona de nuevo.',
       inputSchema: inspectPdfInputSchema,
       annotations: READ_ONLY_ANNOTATIONS
     },

@@ -201,7 +201,7 @@ Envía el bearer token configurado en `PDF_MCP_AUTH_TOKEN`.
 4. Invoca `validate_pdf_ast` con el documento completo; revisa advertencias de contenido y contraste además de corregir errores.
 5. Corrige todos los errores y considera las advertencias (p. ej. columnas ausentes o imágenes externas). La validación comprueba la sintaxis de las URLs, pero no realiza peticiones de red; la descarga se intenta durante la generación y cualquier fallo deja un placeholder.
 6. Invoca `generate_pdf` indicando `outputDir` si el usuario pidió una carpeta específica del proyecto (por ejemplo `"."` o `"docs/informes"`), y conserva `path`, `relativePath`, `pages`, `bytes` y `warnings` de la respuesta.
-7. Invoca `inspect_pdf` sobre el archivo generado y corrige alertas de páginas vacías o escasas antes de entregarlo. Repite inspección tras cada regeneración.
+7. Invoca `inspect_pdf` sobre el archivo generado. Revisa `layoutWarnings` y `layoutSuggestions` para detectar páginas vacías/escasas, grandes huecos y líneas apretadas; gráficos e imágenes pueden justificar espacio que no aparece en la capa de texto, así que confirma antes de cambiar el diseño. Repite la inspección tras regenerar.
 8. Para localizar PDFs ya creados en el proyecto usa `list_pdfs`; para documentos compuestos usa `merge_pdfs` (que también acepta `outputDir`).
 
 El agente debería tratar el PDF generado como un artefacto que debe verificarse: abrir/renderizar una muestra, revisar número de páginas, tablas, imágenes y márgenes antes de distribuirlo.

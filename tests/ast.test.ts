@@ -45,6 +45,23 @@ test('validates table schema and reports missing data fields as warnings', () =>
   assert.equal(result.warnings.length, 1);
 });
 
+test('warns about large vertical spacer runs, compressed text lines, and empty section headings', () => {
+  const result = validatePdfAst({
+    filename: 'spacing-quality',
+    content: [
+      { type: 'Spacer', size: 24 },
+      { type: 'Spacer', size: 24 },
+      { type: 'SectionTitle', title: 'Empty section' },
+      { type: 'SectionTitle', title: 'Next section' },
+      { type: 'Text', text: 'Tight paragraph', lineHeight: 0.9 }
+    ]
+  });
+  const codes = result.warnings.map((warning) => warning.code);
+  assert.ok(codes.includes('LARGE_VERTICAL_SPACING'));
+  assert.ok(codes.includes('ADJACENT_SECTION_TITLES'));
+  assert.ok(codes.includes('TIGHT_TEXT_LINE_HEIGHT'));
+});
+
 test('rejects chart datasets with a different number of values than labels', () => {
   const result = validatePdfAst({
     filename: 'chart',

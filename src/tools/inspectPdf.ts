@@ -16,6 +16,9 @@ export interface PageInspection {
   charCount?: number;
   wordCount?: number;
   fillEstimate?: 'empty' | 'sparse' | 'moderate' | 'dense';
+  textBoundsCoveragePercent?: number;
+  minTextGapPt?: number;
+  maxTextGapPt?: number;
   textPreview?: string;
 }
 
@@ -23,6 +26,85 @@ export interface LayoutDiagnostic {
   code: 'EMPTY_PAGE' | 'SPARSE_TRAILING_PAGE';
   page: number;
   message: string;
+}
+
+export interface LayoutSuggestion {
+  code: 'LOW_TEXT_OCCUPANCY' | 'LARGE_VERTICAL_GAP' | 'TIGHT_TEXT_SPACING';
+  page: number;
+  value: number;
+  message: string;
+}
+
+interface TextLine { baseline: number; height: number }
+
+function measureTextLayout(
+  items: readonly unknown[],
+  viewport: { width: number; height: number; convertToViewportPoint: (x: number, y: number) => number[] }
+): { coveragePercent?: number; minGap?: number; maxGap?: number } {
+  const candidates: TextLine[] = [];
+  let minX = Number.POSITIVE_INFINITY;
+  let minY = Number.POSITIVE_INFINITY;
+  let maxX = Number.NEGATIVE_INFINITY;
+  let maxY = Number.NEGATIVE_INFINITY;
+
+  for (const raw of items) {
+    if (!raw || typeof raw !== 'object' || !('str' in raw)) continue;
+    const item = raw as { str: unknown; transform?: unknown; width?: unknown; height?: unknown };
+    if (typeof item.str !== 'string' || !item.str.trim() || !Array.isArray(item.transform) || item.transform.length < 6) continue;
+
+    const transform = item.transform as number[];
+    const x = transform[4];
+    const y = transform[5];
+    const width = typeof item.width === 'number' ? item.width : 0;
+    const fontSize = Math.hypot(transform[2] ?? 0, transform[3] ?? 0);
+    const height = typeof item.height === 'number' && item.height > 0 ? item.height : fontSize;
+    if (![x, y, width, fontSize, height].every(Number.isFinite) || width <= 0 || fontSize > 40 || height <= 0) continue;
+
+    const corners = [
+      viewport.convertToViewportPoint(x!, y!),
+      viewport.convertToViewportPoint(x! + width, y!),
+      viewport.convertToViewportPoint(x!, y! + height),
+      viewport.convertToViewportPoint(x! + width, y! + height)
+    ];
+    const xs = corners.map((point) => point[0]!);
+    const ys = corners.map((point) => point[1]!);
+    minX = Math.min(minX, ...xs);
+    maxX = Math.max(maxX, ...xs);
+    minY = Math.min(minY, ...ys);
+    maxY = Math.max(maxY, ...ys);
+
+    const baseline = viewport.convertToViewportPoint(x!, y!)[1]!;
+    candidates.push({ baseline, height });
+  }
+
+  const coveragePercent = Number.isFinite(minX)
+    ? Math.max(0, Math.min(100, ((maxX - minX) * (maxY - minY)) / (viewport.width * viewport.height) * 100))
+    : undefined;
+  candidates.sort((a, b) => a.baseline - b.baseline);
+  const lines: TextLine[] = [];
+  for (const candidate of candidates) {
+    const previous = lines[lines.length - 1];
+    if (previous && Math.abs(previous.baseline - candidate.baseline) <= 1.5) {
+      previous.height = Math.max(previous.height, candidate.height);
+    } else {
+      lines.push(candidate);
+    }
+  }
+  const bodyLines = lines
+    .filter((line) => line.baseline >= 56 && line.baseline <= viewport.height - 56);
+  let minGap = Number.POSITIVE_INFINITY;
+  let maxGap = Number.NEGATIVE_INFINITY;
+  for (let index = 1; index < bodyLines.length; index += 1) {
+    const previous = bodyLines[index - 1]!;
+    const current = bodyLines[index]!;
+    const gap = current.baseline - current.height - previous.baseline;
+    minGap = Math.min(minGap, gap);
+    maxGap = Math.max(maxGap, gap);
+  }
+  return {
+    ...(coveragePercent === undefined ? {} : { coveragePercent }),
+    ...(Number.isFinite(minGap) ? { minGap, maxGap } : {})
+  };
 }
 
 function classifyFill(chars: number): 'empty' | 'sparse' | 'moderate' | 'dense' {
@@ -75,6 +157,7 @@ export async function inspectPdfDocument(
   });
 
   const layoutWarnings: LayoutDiagnostic[] = [];
+  const layoutSuggestions: LayoutSuggestion[] = [];
   let textLayerAvailable = false;
 
   if (!encrypted) {
@@ -103,8 +186,40 @@ export async function inspectPdfDocument(
           target.charCount = nonSpaceChars;
           target.wordCount = words;
           target.fillEstimate = classifyFill(nonSpaceChars);
+          const viewport = p.getViewport({ scale: 1 });
+          const geometry = measureTextLayout(content.items, viewport);
+          if (geometry.coveragePercent !== undefined) target.textBoundsCoveragePercent = Math.round(geometry.coveragePercent * 10) / 10;
+          if (geometry.minGap !== undefined) target.minTextGapPt = Math.round(geometry.minGap * 10) / 10;
+          if (geometry.maxGap !== undefined) target.maxTextGapPt = Math.round(geometry.maxGap * 10) / 10;
           if (includeTextPreview) {
             target.textPreview = rawText.slice(0, 280);
+          }
+          const pageNumber = i + 1;
+          if (pageNumber > 1 && nonSpaceChars > 0 && nonSpaceChars < 250 && (geometry.coveragePercent ?? 100) < 8) {
+            layoutSuggestions.push({
+              code: 'LOW_TEXT_OCCUPANCY',
+              page: pageNumber,
+              value: Math.round((geometry.coveragePercent ?? 0) * 10) / 10,
+              message: `La página ${pageNumber} tiene poco texto y ocupa ${Math.round((geometry.coveragePercent ?? 0) * 10) / 10}% del área. Si no es una página visual intencional, revisa saltos, márgenes y espaciadores.`
+            });
+          }
+          if ((geometry.maxGap ?? 0) > 48) {
+            const gap = Math.round(geometry.maxGap! * 10) / 10;
+            layoutSuggestions.push({
+              code: 'LARGE_VERTICAL_GAP',
+              page: pageNumber,
+              value: gap,
+              message: `Se detectó un hueco vertical de ${gap} pt entre líneas de texto en la página ${pageNumber}. Puede ser un gráfico o imagen; confirma visualmente si el espacio está justificado.`
+            });
+          }
+          if ((geometry.minGap ?? 0) < -1) {
+            const gap = Math.round(geometry.minGap! * 10) / 10;
+            layoutSuggestions.push({
+              code: 'TIGHT_TEXT_SPACING',
+              page: pageNumber,
+              value: gap,
+              message: `Las líneas de texto parecen superponerse ${Math.abs(gap)} pt en la página ${pageNumber}; revisa lineHeight y tamaño de fuente.`
+            });
           }
           if (nonSpaceChars === 0) {
             layoutWarnings.push({
@@ -150,6 +265,7 @@ export async function inspectPdfDocument(
       keywords: pdf.getKeywords() ?? null
     },
     pageDetails: pages,
-    layoutWarnings
+    layoutWarnings,
+    layoutSuggestions
   };
 }

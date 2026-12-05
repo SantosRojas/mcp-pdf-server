@@ -37,7 +37,7 @@ Fuentes: PDF_MCP_FONT_DIR (locales y opcionales)
 4. Las imágenes se normalizan a PNG; un fallo aislado produce placeholder y warning en vez de abortar todo el documento.
 5. Los QR se preparan en lotes; un valor que no se pueda codificar produce placeholder y warning.
 6. El AST se transforma a componentes `@react-pdf/renderer`; ningún valor del AST se interpreta como código.
-7. El PDF se analiza para obtener número de páginas, se valida que no esté vacío y se escribe atómicamente con límites de bytes.
+7. El PDF se analiza para obtener número de páginas, se valida que no esté vacío y se escribe atómicamente con límites de bytes. `inspect_pdf` complementa la verificación con ocupación aproximada de texto y gaps verticales; sus sugerencias son heurísticas y deben confirmarse en páginas con contenido gráfico.
 
 ## Componentes de dominio
 
