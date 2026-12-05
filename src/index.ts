@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { StdioServerTransport } from '@modelcontextprotocol/server/stdio';
+import { serveStdio } from '@modelcontextprotocol/server/stdio';
 import { createPdfMcpServer } from './server.js';
 import { startHttpTransport } from './transports/http.js';
 import { config } from './config.js';
@@ -10,9 +10,9 @@ async function main(): Promise<void> {
     return;
   }
   if (config.transport !== 'stdio') throw new Error(`PDF_MCP_TRANSPORT no soportado: ${config.transport}. Usa stdio o http.`);
-  const server = createPdfMcpServer();
-  const transport = new StdioServerTransport();
-  await server.connect(transport);
+  // serveStdio pins each connection to its own era, so 2025-era clients keep the
+  // initialize handshake while 2026-07-28 clients use server/discover.
+  serveStdio(() => createPdfMcpServer());
   console.error('mcp-pdf-server listo por stdio. Los logs se envían a stderr.');
 }
 
