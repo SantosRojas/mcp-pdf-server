@@ -57,14 +57,11 @@ test('computeCodeMetrics shrinks the font before wrapping long lines', () => {
   assert.equal(short.fontSize, CODE_BASE_FONT_SIZE);
 });
 
-test('wrapCodeLine never injects indentation on continuation rows', () => {
+test('wrapCodeLine preserves every source character across continuation rows', () => {
   const line = `${' '.repeat(4)}const value = someFunction(argumentOne, argumentTwo, argumentThree, argumentFour, argumentFive);`;
   const segments = wrapCodeLine(line, 40);
   assert.ok(segments.length > 1);
-  assert.equal(segments[0], line.slice(0, 40).trimEnd());
-  for (const segment of segments.slice(1)) assert.equal(segment, segment.trimStart());
-  // Only whitespace at the break point may be lost; nothing is invented.
-  assert.ok(line.startsWith(segments[0] ?? ''));
+  assert.equal(segments.join(''), line);
 });
 
 test('codeGutterWidth grows with the number of digits', () => {

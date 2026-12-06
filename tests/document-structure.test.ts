@@ -63,6 +63,19 @@ test('compileMarkdownToAst deterministically compiles headings, alerts, lists, t
   assert.equal(exported[0]?.language, 'typescript');
 });
 
+test('compileMarkdownToAst does not treat fenced code with an info string as a closing fence', () => {
+  const ast = compileMarkdownToAst([
+    '```markdown',
+    '```typescript',
+    'const ready = true;',
+    '```',
+    ''
+  ].join('\n'));
+  const code = ast.find((node) => node.type === 'CodeBlock');
+  assert.ok(code && code.type === 'CodeBlock');
+  assert.equal(code.code, '```typescript\nconst ready = true;');
+});
+
 test('renders CoverPage, auto TableOfContents, Watermark, Markdown, and mixed portrait + landscape Section appendix', async () => {
   invalidateComponentSchemaCache();
   const rawDoc = {
@@ -133,4 +146,66 @@ test('renders CoverPage, auto TableOfContents, Watermark, Markdown, and mixed po
   // Last page: Landscape Section (width > height!)
   const lastPage = pages[pages.length - 1]!;
   assert.ok(lastPage.width > lastPage.height, `Expected landscape page width (${lastPage.width}) > height (${lastPage.height})`);
+});
+
+test('automatically gives a Flowchart with a wide branch layer its own landscape page', async () => {
+  const branches = [
+    'Validación y autorización',
+    'Generación de documento',
+    'Inspección de salida',
+    'Registro de resultado',
+    'Entrega al cliente',
+    'Notificación de error'
+  ].map((label, index) => ({
+    id: `branch-${index}`,
+    label,
+    kind: 'process' as const
+  }));
+  const rawDoc = {
+    filename: 'flowchart-auto-landscape',
+    content: [{
+      type: 'Flowchart',
+      title: 'Proceso con varias salidas',
+      direction: 'vertical',
+      nodes: [{ id: 'decision', label: '¿Qué resultado corresponde?', kind: 'decision' }, ...branches],
+      edges: branches.map((node) => ({ from: 'decision', to: node.id, style: 'solid' }))
+    }]
+  };
+  const parsed = generatePdfInputSchema.parse(rawDoc);
+  const rendered = await renderPdf(parsed);
+  const pages = await inspectRenderedPages(rendered.bytes);
+
+  assert.equal(pages.length, 1);
+  assert.ok(pages[0]!.width > pages[0]!.height);
+  const pageText = pages[0]!.text.replace(/\s+/g, ' ');
+  for (const branch of branches) assert.ok(pageText.includes(branch.label), `Missing branch label: ${branch.label}`);
+  assert.deepEqual(rendered.warnings, []);
+});
+
+test('keeps a Flowchart with compact branches on the configured portrait page', async () => {
+  const rawDoc = {
+    filename: 'flowchart-portrait-branches',
+    content: [{
+      type: 'Flowchart',
+      title: 'Proceso con dos salidas',
+      direction: 'vertical',
+      nodes: [
+        { id: 'decision', label: '¿Aprobado?', kind: 'decision' },
+        { id: 'yes', label: 'Aprobado', kind: 'process' },
+        { id: 'no', label: 'Revisar', kind: 'process' }
+      ],
+      edges: [
+        { from: 'decision', to: 'yes', label: 'sí', style: 'solid' },
+        { from: 'decision', to: 'no', label: 'no', style: 'solid' }
+      ]
+    }]
+  };
+  const parsed = generatePdfInputSchema.parse(rawDoc);
+  const rendered = await renderPdf(parsed);
+  const pages = await inspectRenderedPages(rendered.bytes);
+
+  assert.equal(pages.length, 1);
+  assert.ok(pages[0]!.width < pages[0]!.height);
+  assert.match(pages[0]!.text, /Aprobado/);
+  assert.match(pages[0]!.text, /Revisar/);
 });

@@ -169,7 +169,7 @@ interface NodeMetrics { width: number; height: number; labelLines: string[]; des
 function measureNode(node: FlowchartNodeInput, width: number): NodeMetrics {
   const kind = node.kind ?? 'process';
   const decision = kind === 'decision';
-  const textInset = decision ? Math.round(width * 0.17) : 0;
+  const textInset = decision ? Math.round(width * 0.17) : kind === 'data' ? Math.min(10, width * 0.08) : 0;
   const textWidth = Math.max(24, width - (PADDING_X + textInset) * 2);
   const labelLines = wrapFlowchartText(node.label, charCapacity(textWidth, LABEL_CHAR), decision ? 2 : 3);
   const descriptionLines = node.description ? wrapFlowchartText(node.description, charCapacity(textWidth, DESCRIPTION_CHAR), 3) : [];
@@ -208,6 +208,42 @@ function groupByLayer(nodes: FlowchartNodeInput[], layer: Map<string, number>): 
   return [...buckets.keys()].sort((a, b) => a - b).map((depth) => buckets.get(depth) ?? []);
 }
 
+function preferredNodeWidth(node: FlowchartNodeInput): number {
+  const kind = node.kind ?? 'process';
+  const maxTextWidth = MAX_NODE_WIDTH - PADDING_X * 2 - (kind === 'decision' ? MAX_NODE_WIDTH * 0.34 : kind === 'data' ? 20 : 0);
+  const labelLines = wrapFlowchartText(node.label, charCapacity(maxTextWidth, LABEL_CHAR), kind === 'decision' ? 2 : 3);
+  const descriptionLines = node.description
+    ? wrapFlowchartText(node.description, charCapacity(maxTextWidth, DESCRIPTION_CHAR), 3)
+    : [];
+  const textWidth = Math.max(
+    0,
+    ...labelLines.map((line) => line.length * LABEL_CHAR),
+    ...descriptionLines.map((line) => line.length * DESCRIPTION_CHAR)
+  );
+  const shapeInset = kind === 'decision' ? MAX_NODE_WIDTH * 0.34 : kind === 'data' ? 20 : 0;
+  const width = kind === 'decision'
+    ? (textWidth + PADDING_X * 2) / (1 - 0.34)
+    : textWidth + PADDING_X * 2 + shapeInset;
+  const minimum = kind === 'decision' ? 152 : MIN_NODE_WIDTH;
+  return Math.min(MAX_NODE_WIDTH, Math.max(minimum, width));
+}
+
+export function requiredVerticalFlowchartWidth(nodes: FlowchartNodeInput[], edges: FlowchartEdgeInput[]): number {
+  const cyclic = cyclicFlowchartEdges(nodes, edges);
+  const layers = groupByLayer(nodes, assignLayers(nodes, edges, cyclic));
+  return Math.max(0, ...layers
+    .filter((layer) => layer.length > 1)
+    .map((layer) => layer.reduce((sum, node) => sum + preferredNodeWidth(node), 0) + ROW_GAP * (layer.length - 1)));
+}
+
+export function shouldUseLandscapeFlowchart(
+  nodes: FlowchartNodeInput[],
+  edges: FlowchartEdgeInput[],
+  availablePortraitWidth: number
+): boolean {
+  return requiredVerticalFlowchartWidth(nodes, edges) > availablePortraitWidth;
+}
+
 function verticalLayout(layers: FlowchartNodeInput[][], width: number): {
   placed: PositionedFlowchartNode[]; height: number; layerOf: Map<string, number>;
 } {
@@ -217,10 +253,11 @@ function verticalLayout(layers: FlowchartNodeInput[][], width: number): {
   layers.forEach((layerNodes, layerIndex) => {
     const count = layerNodes.length;
     const available = Math.max(MIN_NODE_WIDTH, width - ROW_GAP * (count - 1));
-    const baseWidth = Math.max(MIN_NODE_WIDTH, Math.min(MAX_NODE_WIDTH, available / count));
-    // A diamond that spans the whole row reads as a banner; keep decisions compact.
-    const widths = layerNodes.map((node) => (node.kind === 'decision' ? Math.min(baseWidth, 220) : baseWidth));
-    const metrics = layerNodes.map((node, index) => measureNode(node, widths[index] ?? baseWidth));
+    const preferred = layerNodes.map(preferredNodeWidth);
+    const preferredTotal = preferred.reduce((sum, item) => sum + item, 0);
+    const shrink = Math.min(1, available / preferredTotal);
+    const widths = preferred.map((item) => Math.max(MIN_NODE_WIDTH, item * shrink));
+    const metrics = layerNodes.map((node, index) => measureNode(node, widths[index] ?? MIN_NODE_WIDTH));
     const rowWidth = metrics.reduce((sum, metric) => sum + metric.width, 0) + ROW_GAP * (count - 1);
     const startX = (width - rowWidth) / 2;
     const rowHeight = Math.max(...metrics.map((metric) => metric.height));
@@ -259,7 +296,7 @@ function horizontalLayout(layers: FlowchartNodeInput[][], width: number): {
   const totalWidth = columnWidth * layerCount + ROW_GAP * (layerCount - 1);
   const offsetX = Math.max(0, (width - totalWidth) / 2);
   const heights: number[] = [];
-  const columns = layers.map((layerNodes) => layerNodes.map((node) => measureNode(node, columnWidth)));
+  const columns = layers.map((layerNodes) => layerNodes.map((node) => measureNode(node, Math.min(columnWidth, preferredNodeWidth(node)))));
   columns.forEach((metrics) => {
     const stacked = metrics.reduce((sum, metric) => sum + metric.height, 0) + STACK_GAP * Math.max(0, metrics.length - 1);
     heights.push(stacked);
@@ -273,7 +310,7 @@ function horizontalLayout(layers: FlowchartNodeInput[][], width: number): {
       const lines = baselines(metric);
       placed.push({
         ...node,
-        x: offsetX + layerIndex * (columnWidth + ROW_GAP),
+        x: offsetX + layerIndex * (columnWidth + ROW_GAP) + (columnWidth - metric.width) / 2,
         y,
         width: metric.width,
         height: metric.height,
@@ -408,11 +445,17 @@ export function computeFlowchartLayout(options: FlowchartLayoutOptions): Flowcha
   const { placed, height, layerOf } = options.direction === 'horizontal'
     ? horizontalLayout(layers, width)
     : verticalLayout(layers, width);
+  const edges = routeEdges(options.edges, placed, layerOf, cyclic, options.direction, width);
+  const routedHeight = edges.reduce((maximum, edge) => {
+    const edgeBottom = Math.max(0, ...edge.points.map((point) => point.y));
+    const labelBottom = edge.label ? edge.labelY + 3 : edge.labelY;
+    return Math.max(maximum, edgeBottom, labelBottom);
+  }, height);
   return {
     width,
-    height,
+    height: Math.ceil(routedHeight),
     nodes: placed,
-    edges: routeEdges(options.edges, placed, layerOf, cyclic, options.direction, width)
+    edges
   };
 }
 

@@ -220,21 +220,29 @@ function looksLikeSvgHeader(raw: Buffer): boolean {
   return /<svg[\s>]|<\?xml[\s?]|<!DOCTYPE\s+svg/i.test(head);
 }
 
+function assertSafeSvg(raw: Buffer): void {
+  const sourceText = raw.toString('utf8');
+  if (/<\s*(?:script|foreignObject)\b|<!DOCTYPE|<!ENTITY|\bon[a-z]+\s*=|(?:href|xlink:href)\s*=\s*['\"](?!#)|url\s*\(\s*['\"]?(?!#)|@import|@font-face/i.test(sourceText)) {
+    throw new AppError('El SVG contiene scripts, referencias externas o construcciones no permitidas.', 'UNSAFE_SVG');
+  }
+}
+
 export async function processImageSource(source: string): Promise<Buffer> {
   const raw = await readImageSource(source);
   const hash = createHash('sha256').update(raw).digest('hex');
   const cached = getCachedImage(hash);
   if (cached) return cached;
 
-  if (looksLikeSvgHeader(raw)) {
-    const sourceText = raw.toString('utf8');
-    if (/<svg[\s>]|<!DOCTYPE\s+svg/i.test(sourceText)) {
-      if (/<\s*(?:script|foreignObject)\b|<!DOCTYPE|<!ENTITY|\bon[a-z]+\s*=|(?:href|xlink:href)\s*=\s*['\"](?!#)|url\s*\(\s*['\"]?(?!#)|@import|@font-face/i.test(sourceText)) {
-        throw new AppError('El SVG contiene scripts, referencias externas o construcciones no permitidas.', 'UNSAFE_SVG');
-      }
-    }
-  }
+  const svgHeader = looksLikeSvgHeader(raw);
   const pipeline = sharp(raw, { limitInputPixels: 40_000_000, failOn: 'error' }).rotate();
+  let format: string | undefined;
+  try {
+    format = (await pipeline.metadata()).format;
+  } catch (error) {
+    if (svgHeader) assertSafeSvg(raw);
+    throw error;
+  }
+  if (format === 'svg' || svgHeader) assertSafeSvg(raw);
   const result = isJpegBuffer(raw)
     ? await pipeline.jpeg({ quality: 88, mozjpeg: true }).toBuffer()
     : await pipeline.png({ compressionLevel: 9 }).toBuffer();

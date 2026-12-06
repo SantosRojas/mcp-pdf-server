@@ -117,7 +117,7 @@ Reglas prácticas: ids cortos y únicos, `kind` según el rol (`start`, `process
 
 - Usar títulos informativos: “Evolución de ventas por sucursal” es mejor que “Análisis”.
 - Incluir período, moneda, unidad de medida y fuente de datos cuando puedan confundirse.
-- Mantener consistencia en decimales y moneda; especificar `currency` y `locale` en tablas y resúmenes.
+- Mantener consistencia en decimales y moneda; `DataTable` e `InvoiceSummary` heredan `settings.locale` y permiten sobrescribirlo por componente. Especificar `currency` cuando no corresponda usar PEN.
 - Evitar tablas con demasiadas columnas. Dividir una tabla muy ancha por tema, no reducir la fuente hasta hacerla ilegible.
 - Para tablas largas, agregar `caption` descriptivo y ordenar previamente los datos.
 - No representar como hecho una inferencia del modelo. Etiquetar estimaciones, supuestos y datos faltantes.

@@ -83,10 +83,9 @@ export function wrapCodeLine(line: string, columns: number): string[] {
     const characters = [...remaining];
     const window = characters.slice(0, columns).join('');
     const lastSpace = window.lastIndexOf(' ');
-    const breakAt = lastSpace >= Math.floor(columns * 0.45) ? lastSpace : columns;
-    segments.push(characters.slice(0, breakAt).join('').replace(/\s+$/, ''));
-    remaining = characters.slice(breakAt).join('').replace(/^\s+/, '');
-    if (remaining.length === 0) break;
+    const breakAt = lastSpace >= Math.floor(columns * 0.45) ? lastSpace + 1 : columns;
+    segments.push(characters.slice(0, breakAt).join(''));
+    remaining = characters.slice(breakAt).join('');
   }
   if (remaining.length > 0) segments.push(remaining);
   return segments.length > 0 ? segments : [''];

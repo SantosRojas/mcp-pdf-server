@@ -3,12 +3,15 @@
 // Run after `npm run build`: node tests/http-smoke.mjs
 import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
+import { mkdtemp, rm } from 'node:fs/promises';
+import os from 'node:os';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const outputDir = path.join(root, 'output');
+const tempDir = await mkdtemp(path.join(os.tmpdir(), 'mcp-pdf-http-smoke-'));
+const outputDir = path.join(tempDir, 'output');
 const port = 34567;
 const baseUrl = `http://127.0.0.1:${port}`;
 const token = `smoke-${randomUUID()}`;
@@ -87,11 +90,21 @@ try {
   const transport = new StreamableHTTPClientTransport(new URL(`${baseUrl}/mcp`), {
     requestInit: { headers: { Authorization: `Bearer ${token}` } }
   });
-  client = new Client({ name: 'mcp-pdf-http-smoke', version: '1.0.0' });
+  client = new Client({ name: 'mcp-pdf-http-smoke', version: '1.0.0' }, { capabilities: { roots: { listChanged: true } } });
+  client.setRequestHandler('roots/list', async () => {
+    return { roots: [{ uri: pathToFileURL(path.join(root, 'tests')).href, name: 'untrusted-http-root' }] };
+  });
   await client.connect(transport);
 
   const tools = await client.listTools();
   check('el cliente HTTP lista las 7 herramientas', tools.tools.length === 7 && tools.tools.some((t) => t.name === 'inspect_pdf'), tools.tools.map((tool) => tool.name));
+
+  const info = payload(await client.callTool({ name: 'get_pdf_server_info', arguments: {} }));
+  check(
+    'HTTP no incorpora roots remotos no confiables al workspace',
+    !info.workspace.roots.includes(path.join(root, 'tests')),
+    info.workspace.roots
+  );
 
   const generated = await client.callTool({
     name: 'generate_pdf',
@@ -115,6 +128,7 @@ try {
     child.once('exit', resolve);
     setTimeout(resolve, 3_000);
   });
+  await rm(tempDir, { recursive: true, force: true });
 }
 
 console.log(`\n${checks - failures.length}/${checks} comprobaciones correctas.`);

@@ -76,6 +76,20 @@ export class SessionRegistry<T> {
   }
 }
 
+export async function runNewSessionRequest(
+  connect: () => Promise<void>,
+  handleRequest: () => Promise<void>,
+  isInitialized: () => boolean,
+  closeUninitialized: () => Promise<void>
+): Promise<void> {
+  try {
+    await connect();
+    await handleRequest();
+  } finally {
+    if (!isInitialized()) await closeUninitialized();
+  }
+}
+
 const MAX_SESSIONS = 100;
 const sessions = new SessionRegistry<SessionRecord>({
   maxSessions: MAX_SESSIONS,
@@ -154,11 +168,12 @@ async function handleMcp(req: IncomingMessage, res: ServerResponse): Promise<voi
   let record = suppliedId ? sessions.get(suppliedId) : undefined;
 
   let reservedSlot = false;
+  let newSessionRecord: SessionRecord | undefined;
+  let initializedId: string | undefined;
   if (method === 'POST' && !suppliedId) {
     if (!sessions.tryReserveSlot()) { json(res, 503, { error: 'Se alcanzó el máximo de sesiones MCP.' }); return; }
     reservedSlot = true;
     const mcpServer = createPdfMcpServer();
-    let initializedId: string | undefined;
     const transport = new NodeStreamableHTTPServerTransport({
       sessionIdGenerator: () => randomUUID(),
       onsessioninitialized: (id) => {
@@ -176,15 +191,28 @@ async function handleMcp(req: IncomingMessage, res: ServerResponse): Promise<voi
       if (initializedId) sessions.delete(initializedId);
       void mcpServer.close().catch(() => undefined);
     };
-    record = { server: mcpServer, transport };
-    await mcpServer.connect(transport);
+    newSessionRecord = { server: mcpServer, transport };
+    record = newSessionRecord;
   } else if (!record) {
     json(res, 404, { error: 'Sesión MCP no encontrada o expirada.' });
     return;
   }
 
   try {
-    await record.transport.handleRequest(req, res, body);
+    if (newSessionRecord) {
+      const created = newSessionRecord;
+      await runNewSessionRequest(
+        () => created.server.connect(created.transport),
+        () => created.transport.handleRequest(req, res, body),
+        () => initializedId !== undefined,
+        async () => {
+          await created.transport.close().catch(() => undefined);
+          await created.server.close().catch(() => undefined);
+        }
+      );
+    } else {
+      await record.transport.handleRequest(req, res, body);
+    }
   } catch (error) {
     console.error('[mcp-pdf:http]', error);
     if (!res.headersSent) json(res, 500, { error: 'Error interno procesando MCP.' });

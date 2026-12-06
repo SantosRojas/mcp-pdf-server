@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { isBlockedIpAddress } from '../src/engine/imageProcessor.js';
-import { SessionRegistry } from '../src/transports/http.js';
+import { isBlockedIpAddress, processImageSource } from '../src/engine/imageProcessor.js';
+import { runNewSessionRequest, SessionRegistry } from '../src/transports/http.js';
 
 test('isBlockedIpAddress blocks compressed Teredo, site-local fed0..feff, discard, cloud metadata, and uncompressed IPv6 loopback while allowing public IPs', () => {
   const blocked = [
@@ -36,6 +36,48 @@ test('isBlockedIpAddress blocks compressed Teredo, site-local fed0..feff, discar
   for (const ip of allowed) {
     assert.equal(isBlockedIpAddress(ip), false, `Expected ${ip} to be allowed`);
   }
+});
+
+test('processImageSource rejects unsafe SVG after a long XML comment preamble', async () => {
+  const svg = `<!--${'x'.repeat(8_192)}--><svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"><script>alert(1)</script></svg>`;
+  const source = `data:image/svg+xml;base64,${Buffer.from(svg).toString('base64')}`;
+  await assert.rejects(processImageSource(source), /SVG contiene scripts/);
+});
+
+test('new HTTP sessions are closed when connection or initialization fails', async () => {
+  let closed = 0;
+  await assert.rejects(
+    runNewSessionRequest(
+      async () => { throw new Error('connect failed'); },
+      async () => {},
+      () => false,
+      async () => { closed += 1; }
+    ),
+    /connect failed/
+  );
+  assert.equal(closed, 1);
+
+  await assert.rejects(
+    runNewSessionRequest(
+      async () => {},
+      async () => { throw new Error('initialize rejected'); },
+      () => false,
+      async () => { closed += 1; }
+    ),
+    /initialize rejected/
+  );
+  assert.equal(closed, 2);
+
+  await assert.rejects(
+    runNewSessionRequest(
+      async () => {},
+      async () => { throw new Error('post-init failure'); },
+      () => true,
+      async () => { closed += 1; }
+    ),
+    /post-init failure/
+  );
+  assert.equal(closed, 2);
 });
 
 test('SessionRegistry evicts idle HTTP MCP sessions past TTL while retaining active sessions', async () => {

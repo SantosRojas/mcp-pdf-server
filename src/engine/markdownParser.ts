@@ -93,9 +93,10 @@ export function compileMarkdownToAst(markdown: string): ComponentNode[] {
       const rawLang = (fenceMatch[2] ?? '').toLowerCase();
       const title = fenceMatch[3]?.trim();
       const language = (CODE_LANG_MAP[rawLang] ?? 'text') as any;
+      const closeFence = new RegExp(`^${fence[0]}{${fence.length},}\\s*$`);
       i += 1;
       const codeLines: string[] = [];
-      while (i < lines.length && !lines[i]!.trim().startsWith(fence)) {
+      while (i < lines.length && !closeFence.test(lines[i]!.trim())) {
         codeLines.push(lines[i]!);
         i += 1;
       }

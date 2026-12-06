@@ -12,7 +12,7 @@ import { CODE_LINE_HEIGHT, codeGutterWidth, computeCodeMetrics, normalizeCodeLin
 import { splitInlineMarkup } from './inlineMarkup.js';
 import { compileMarkdownToAst } from './markdownParser.js';
 import { shouldSplitTable } from './tableLayout.js';
-import { computeFlowchartLayout, flowchartMetrics, type ArrowDirection, type FlowchartKind, type PositionedFlowchartNode, type RoutedFlowchartEdge } from './flowchartLayout.js';
+import { computeFlowchartLayout, flowchartMetrics, shouldUseLandscapeFlowchart, type ArrowDirection, type FlowchartKind, type PositionedFlowchartNode, type RoutedFlowchartEdge } from './flowchartLayout.js';
 import { registerOptionalFonts, resolveTheme, type ThemeTokens } from './themeProvider.js';
 import { LINE_HEIGHT, RADIUS, SPACE, TRACKING, TYPE, metricValueSize, mix, withAlpha } from './design.js';
 import { prepareImages } from './imageProcessor.js';
@@ -458,7 +458,7 @@ function FlowchartGraphic({ node, context }: { node: any; context: RenderContext
   });
   const captionReserve = (node.title ? 18 : 0) + (node.caption ? 16 : 0) + 10;
   const budget = Math.max(180, context.contentHeight - captionReserve);
-  const rawScale = Math.min(1, budget / Math.max(1, layout.height));
+  const rawScale = Math.min(1, budget / Math.max(1, layout.height), context.contentWidth / Math.max(1, layout.width));
   const scale = Math.max(0.45, rawScale);
   if (rawScale < 0.75) {
     context.warnings.push(`El diagrama de flujo${node.title ? ` "${node.title}"` : ''} se redujo al ${Math.round(scale * 100)}% para caber en una página.`);
@@ -672,6 +672,7 @@ function renderNode(node: ComponentNode, context: RenderContext): React.ReactNod
     case 'DataTable': {
       const totalWidth = n.columns.reduce((sum: number, col: any) => sum + (col.width ?? (100 / n.columns.length)), 0);
       const widths = n.columns.map((col: any) => `${(col.width ?? (100 / n.columns.length)) / totalWidth * 100}%`);
+      const locale = n.locale ?? context.locale;
       const rowHeight = (n.compact ? 3 : 6) * 2 + 8 * 1.25 * 2;
       const totalRows = n.rows.length + (n.footerRow ? 1 : 0);
       const estimatedHeight = (n.compact ? 5 : 7) * 2 + TYPE.caption + (n.caption ? 14 : 0) + 16 + totalRows * rowHeight;
@@ -699,7 +700,7 @@ function renderNode(node: ComponentNode, context: RenderContext): React.ReactNod
                 </View>
               );
             }
-            const formatted = formatCell(rawVal, column.format, n.currency, n.locale);
+            const formatted = formatCell(rawVal, column.format, n.currency, locale);
             const contentNode = column.format === 'text' && typeof rawVal === 'string'
               ? textRuns(formatted, t.mono, cellSize, t.primary, t.accent)
               : formatted;
@@ -710,7 +711,7 @@ function renderNode(node: ComponentNode, context: RenderContext): React.ReactNod
           <View wrap={false} style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: n.compact ? 4 : 6.5, paddingHorizontal: 6, backgroundColor: t.surface, borderTopWidth: 1, borderTopColor: t.primary, borderBottomWidth: 0.75, borderBottomColor: t.border }}>
             {n.columns.map((column: any, index: number) => {
               const rawVal = n.footerRow[column.key];
-              const display = rawVal === null || rawVal === undefined || rawVal === '' ? '' : formatCell(rawVal, column.format === 'badge' ? 'text' : column.format, n.currency, n.locale);
+              const display = rawVal === null || rawVal === undefined || rawVal === '' ? '' : formatCell(rawVal, column.format === 'badge' ? 'text' : column.format, n.currency, locale);
               return <PdfText key={column.key} style={{ width: widths[index], color: t.primary, fontSize: cellSize, fontWeight: 700, textAlign: column.align, lineHeight: 1.25, paddingRight: 6, fontFamily: t.heading }}>{display}</PdfText>;
             })}
           </View>
@@ -773,10 +774,10 @@ function renderNode(node: ComponentNode, context: RenderContext): React.ReactNod
       </View>)}
     </View>;
     case 'InvoiceSummary': return <View key={n.id} wrap={false} style={{ alignSelf: 'flex-end', width: '58%', backgroundColor: t.surface, padding: SPACE.lg, borderRadius: RADIUS.md, marginVertical: SPACE.md }}>
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 5 }}><PdfText style={{ fontSize: TYPE.caption, color: t.muted, letterSpacing: TRACKING.wide, fontFamily: t.font }}>{context.ui.subtotal}</PdfText><PdfText style={{ fontSize: TYPE.caption + 0.5, color: t.text, fontFamily: t.font }}>{formatMoney(n.subtotal, n.currency, n.locale)}</PdfText></View>
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 5 }}><PdfText style={{ fontSize: TYPE.caption, color: t.muted, letterSpacing: TRACKING.wide, fontFamily: t.font }}>{context.ui.tax}</PdfText><PdfText style={{ fontSize: TYPE.caption + 0.5, color: t.text, fontFamily: t.font }}>{formatMoney(n.tax, n.currency, n.locale)}</PdfText></View>
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 5 }}><PdfText style={{ fontSize: TYPE.caption, color: t.muted, letterSpacing: TRACKING.wide, fontFamily: t.font }}>{context.ui.discount}</PdfText><PdfText style={{ fontSize: TYPE.caption + 0.5, color: t.text, fontFamily: t.font }}>-{formatMoney(n.discount, n.currency, n.locale)}</PdfText></View>
-      <View style={{ borderTopWidth: 1, borderTopColor: t.border, paddingTop: SPACE.sm, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end' }}><PdfText style={{ fontSize: TYPE.small, color: t.primary, fontWeight: 700, letterSpacing: TRACKING.caps, fontFamily: t.heading }}>{context.ui.total}</PdfText><PdfText style={{ fontSize: TYPE.h2, color: t.primary, fontWeight: 700, fontFamily: t.heading }}>{formatMoney(n.total, n.currency, n.locale)}</PdfText></View>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 5 }}><PdfText style={{ fontSize: TYPE.caption, color: t.muted, letterSpacing: TRACKING.wide, fontFamily: t.font }}>{context.ui.subtotal}</PdfText><PdfText style={{ fontSize: TYPE.caption + 0.5, color: t.text, fontFamily: t.font }}>{formatMoney(n.subtotal, n.currency, n.locale ?? context.locale)}</PdfText></View>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 5 }}><PdfText style={{ fontSize: TYPE.caption, color: t.muted, letterSpacing: TRACKING.wide, fontFamily: t.font }}>{context.ui.tax}</PdfText><PdfText style={{ fontSize: TYPE.caption + 0.5, color: t.text, fontFamily: t.font }}>{formatMoney(n.tax, n.currency, n.locale ?? context.locale)}</PdfText></View>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 5 }}><PdfText style={{ fontSize: TYPE.caption, color: t.muted, letterSpacing: TRACKING.wide, fontFamily: t.font }}>{context.ui.discount}</PdfText><PdfText style={{ fontSize: TYPE.caption + 0.5, color: t.text, fontFamily: t.font }}>-{formatMoney(n.discount, n.currency, n.locale ?? context.locale)}</PdfText></View>
+      <View style={{ borderTopWidth: 1, borderTopColor: t.border, paddingTop: SPACE.sm, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end' }}><PdfText style={{ fontSize: TYPE.small, color: t.primary, fontWeight: 700, letterSpacing: TRACKING.caps, fontFamily: t.heading }}>{context.ui.total}</PdfText><PdfText style={{ fontSize: TYPE.h2, color: t.primary, fontWeight: 700, fontFamily: t.heading }}>{formatMoney(n.total, n.currency, n.locale ?? context.locale)}</PdfText></View>
       {n.notes ? <PdfText style={{ fontSize: TYPE.tiny, color: t.muted, marginTop: SPACE.sm, fontFamily: t.font }}>{textRuns(n.notes, t.mono, TYPE.tiny, t.primary, t.accent)}</PdfText> : null}
     </View>;
     case 'BulletList': return <View key={n.id} style={{ marginVertical: SPACE.sm }}>{renderBulletItems(n.items, context, { variant: n.variant, ordered: n.ordered, depth: 0 })}</View>;
@@ -1035,6 +1036,22 @@ export async function renderPdf(input: GeneratePdfInput, options?: RenderOptions
         nodes: item.children ?? []
       });
     } else {
+      const pageDimensions = PAGE_DIMENSIONS[input.settings.pageSize] ?? PAGE_DIMENSIONS.A4!;
+      const portraitContentWidth = pageDimensions.width - pageMargins.left - pageMargins.right;
+      if (
+        item.type === 'Flowchart'
+        && (item.direction ?? 'vertical') === 'vertical'
+        && input.settings.orientation === 'portrait'
+        && shouldUseLandscapeFlowchart(item.nodes ?? [], item.edges ?? [], portraitContentWidth)
+      ) {
+        segments.push({
+          kind: 'body',
+          pageSize: input.settings.pageSize,
+          orientation: 'landscape',
+          nodes: [item]
+        });
+        continue;
+      }
       const last = segments[segments.length - 1];
       if (last && last.kind === 'body' && last.pageSize === input.settings.pageSize && last.orientation === input.settings.orientation) {
         last.nodes.push(item);

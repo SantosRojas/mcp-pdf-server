@@ -54,7 +54,7 @@ const dataTableNode = z.object({
   rows: z.array(z.record(z.string(), scalar)).max(3_000),
   footerRow: z.record(z.string(), scalar).optional(),
   caption: z.string().max(300).optional(), zebra: z.boolean().default(true), compact: z.boolean().default(false),
-  currency: z.string().regex(/^[A-Z]{3}$/).default('PEN'), locale: z.string().min(2).max(40).default('es-PE')
+  currency: z.string().regex(/^[A-Z]{3}$/).default('PEN'), locale: z.string().min(2).max(40).optional()
 }).strict();
 const keyValueListNode = z.object({ type: z.literal('KeyValueList'), ...common, items: z.array(z.object({ key: z.string().min(1).max(150), value: scalar }).strict()).max(100), columns: z.union([z.literal(1), z.literal(2)]).default(2) }).strict();
 const metricCardNode = z.object({
@@ -93,7 +93,7 @@ const qrCodeNode = z.object({ type: z.literal('QRCode'), ...common, value: z.str
 const signatureBlockNode = z.object({ type: z.literal('SignatureBlock'), ...common, signers: z.array(z.object({ name: z.string().min(1).max(150), role: z.string().max(150), date: z.string().max(50).optional() }).strict()).min(1).max(6) }).strict();
 const invoiceSummaryNode = z.object({
   type: z.literal('InvoiceSummary'), ...common,
-  currency: z.string().regex(/^[A-Z]{3}$/).default('PEN'), locale: z.string().min(2).max(40).default('es-PE'), subtotal: z.number().finite(), tax: z.number().finite().default(0), discount: z.number().finite().default(0), total: z.number().finite(), notes: z.string().max(500).optional()
+  currency: z.string().regex(/^[A-Z]{3}$/).default('PEN'), locale: z.string().min(2).max(40).optional(), subtotal: z.number().finite(), tax: z.number().finite().default(0), discount: z.number().finite().default(0), total: z.number().finite(), notes: z.string().max(500).optional()
 }).strict();
 type BulletItemInput = string | { text: string; checked?: boolean | undefined; children?: BulletItemInput[] | undefined };
 const bulletItemSchema: z.ZodType<BulletItemInput> = z.lazy(() => z.union([

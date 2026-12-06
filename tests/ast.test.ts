@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { generatePdfInputSchema, validatePdfAstInputSchema } from '../src/schemas/ast.js';
 import { getComponentSchema, validatePdfAst } from '../src/engine/validate.js';
-import { computeFlowchartLayout, cyclicFlowchartEdges, wrapFlowchartText } from '../src/engine/flowchartLayout.js';
+import { computeFlowchartLayout, cyclicFlowchartEdges, requiredVerticalFlowchartWidth, shouldUseLandscapeFlowchart, wrapFlowchartText } from '../src/engine/flowchartLayout.js';
 import { splitInlineMarkup } from '../src/engine/inlineMarkup.js';
 import { contrastRatio, ensureContrastOnWhite, flowchartPalette, luminance, metricValueSize, mix, readableText, withAlpha } from '../src/engine/design.js';
 import { registerOptionalFonts, resolveTheme } from '../src/engine/themeProvider.js';
@@ -201,6 +201,18 @@ test('lays out a Flowchart chain in descending layers and routes each edge', () 
   for (const edge of layout.edges) assert.ok(edge.points.length >= 2);
 });
 
+test('sizes short Flowchart nodes to their text while keeping the row centered', () => {
+  const layout = computeFlowchartLayout({
+    width: 420,
+    direction: 'vertical',
+    nodes: [{ id: 'a', label: 'API' }],
+    edges: []
+  });
+  const node = layout.nodes[0]!;
+  assert.ok(node.width < 140, `Expected a compact node, received ${node.width}pt`);
+  assert.ok(Math.abs(node.x + node.width / 2 - layout.width / 2) < 0.1);
+});
+
 test('places sibling Flowchart branches on the same layer', () => {
   const layout = computeFlowchartLayout({
     width: 420,
@@ -214,6 +226,27 @@ test('places sibling Flowchart branches on the same layer', () => {
   assert.ok(branch[0]!.x < branch[1]!.x);
 });
 
+test('selects landscape only when a branched Flowchart row exceeds portrait width', () => {
+  const branches = (count: number) => {
+    const nodes = [
+      { id: 'root', label: 'Solicitud', kind: 'decision' as const },
+      ...Array.from({ length: count }, (_, index) => ({ id: `branch-${index}`, label: `Resultado ${index + 1}`, kind: 'process' as const }))
+    ];
+    const edges = nodes.slice(1).map((node) => ({ from: 'root', to: node.id, style: 'solid' as const }));
+    return { nodes, edges };
+  };
+  const portraitWidth = 499;
+  const landscapeWidth = 746;
+  const compact = branches(2);
+  const wide = branches(6);
+
+  assert.ok(requiredVerticalFlowchartWidth(compact.nodes, compact.edges) <= portraitWidth);
+  assert.equal(shouldUseLandscapeFlowchart(compact.nodes, compact.edges, portraitWidth), false);
+  assert.ok(requiredVerticalFlowchartWidth(wide.nodes, wide.edges) > portraitWidth);
+  assert.equal(shouldUseLandscapeFlowchart(wide.nodes, wide.edges, portraitWidth), true);
+  assert.ok(requiredVerticalFlowchartWidth(wide.nodes, wide.edges) <= landscapeWidth);
+});
+
 test('renders Flowchart cycles as loop edges without hanging', () => {
   const nodes = [{ id: 'a', label: 'A', kind: 'process' as const }, { id: 'b', label: 'B', kind: 'process' as const }];
   const edges = [{ from: 'a', to: 'b', style: 'solid' as const }, { from: 'b', to: 'a', style: 'solid' as const }];
@@ -221,6 +254,27 @@ test('renders Flowchart cycles as loop edges without hanging', () => {
   const layout = computeFlowchartLayout({ width: 400, direction: 'vertical', nodes, edges });
   assert.ok(layout.nodes.every((node) => Number.isFinite(node.y)));
   assert.ok(layout.edges.some((edge) => edge.loop));
+});
+
+test('horizontal Flowchart loop edges and labels remain inside the SVG height', () => {
+  const layout = computeFlowchartLayout({
+    width: 500,
+    direction: 'horizontal',
+    nodes: [
+      { id: 'a', label: 'Start', kind: 'start' },
+      { id: 'b', label: 'Process', kind: 'process' },
+      { id: 'c', label: 'End', kind: 'end' }
+    ],
+    edges: [
+      { from: 'a', to: 'b', style: 'solid' },
+      { from: 'b', to: 'c', style: 'solid' },
+      { from: 'c', to: 'a', label: 'retry', style: 'solid' }
+    ]
+  });
+  const loop = layout.edges.find((edge) => edge.loop);
+  assert.ok(loop);
+  assert.ok(loop.points.every((point) => point.y <= layout.height));
+  assert.ok(loop.labelY + 3 <= layout.height);
 });
 
 test('wraps and truncates long Flowchart labels', () => {

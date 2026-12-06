@@ -44,6 +44,30 @@ test('formatCell parses ISO YYYY-MM-DD calendar dates without UTC negative-offse
   assert.doesNotMatch(formatted, /\b16\b/);
 });
 
+test('DataTable inherits settings.locale when no component locale is supplied', async () => {
+  const parsed = generatePdfInputSchema.parse({
+    filename: 'locale-inheritance',
+    settings: { locale: 'en-US' },
+    content: [{
+      type: 'DataTable',
+      columns: [{ key: 'date', label: 'Date', format: 'date' }],
+      rows: [{ date: '2026-11-17' }]
+    }, {
+      type: 'InvoiceSummary',
+      currency: 'USD',
+      subtotal: 1_000,
+      tax: 0,
+      discount: 0,
+      total: 1_000
+    }]
+  });
+  const rendered = await renderPdf(parsed);
+  const pages = await extractPagesText(rendered.bytes);
+  const text = pages.join(' ');
+  assert.match(text, /11\/17\/2026/);
+  assert.match(text, /\$1,000\.00/);
+});
+
 test('splitInlineMarkup supports *italic* and [label](https://...) links while preserving SNAKE_CASE identifiers', () => {
   const runs = splitInlineMarkup('Check *urgent* **KPI_TOTAL** `npm test` at [Portal](https://example.com/report) with STATE_OK.');
   assert.ok(runs.some((r) => r.kind === 'italic' && r.text === 'urgent'));
